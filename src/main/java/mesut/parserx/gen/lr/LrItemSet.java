@@ -1,5 +1,6 @@
 package mesut.parserx.gen.lr;
 
+import mesut.parserx.gen.ItemSetBase;
 import mesut.parserx.gen.lldfa.ItemSet;
 import mesut.parserx.nodes.Name;
 import mesut.parserx.nodes.Node;
@@ -10,10 +11,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-public class LrItemSet {
-    public Set<LrItem> kernel = new HashSet<>();
-    public List<LrItem> all = new ArrayList<>();
-    public int stateId;
+public class LrItemSet extends ItemSetBase<LrItem> {
     public LrType type;
     public List<LrTransition> transitions = new ArrayList<>();
     TreeInfo treeInfo;

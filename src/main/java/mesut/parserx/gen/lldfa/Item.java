@@ -1,16 +1,14 @@
 package mesut.parserx.gen.lldfa;
 
 import mesut.parserx.gen.FirstSet;
+import mesut.parserx.gen.ItemBase;
 import mesut.parserx.nodes.*;
 
 import java.util.*;
 
-public class Item {
+public class Item extends ItemBase {
     public static boolean printLa = false;
     public static int lastId = 0;
-    public RuleDecl rule;
-    public Sequence rhs;
-    public int dotPos;
     public Set<Name> lookAhead = new TreeSet<>();
     public Set<Integer> ids = new TreeSet<>();
     public Set<ItemSet> gotoSet = new HashSet<>();
@@ -20,16 +18,9 @@ public class Item {
     public List<Item> reduceParent = new ArrayList<>();
     public ItemSet itemSet;
     public HashSet<Item> firstParents = new HashSet<>();
-    public boolean first = false;
 
     public Item(RuleDecl rule, int dotPos) {
-        this.rule = rule;
-        this.dotPos = dotPos;
-        this.rhs = rule.rhs.asSequence();
-        if (isEpsilon()) {
-            //act as reduce
-            this.dotPos = 1;
-        }
+        super(rule, dotPos);
         ids.add(lastId++);
         closured = new boolean[rhs.size()];
     }
@@ -49,12 +40,8 @@ public class Item {
         return rule.which.isPresent();
     }
 
-    public boolean isEpsilon() {
-        if (rhs.size() == 1) return rhs.get(0).isEpsilon();
-        return false;
-    }
-
     //dot end or rest is empty
+    @Override
     public boolean isReduce(Tree tree) {
         for (int i = dotPos; i < rhs.size(); i++) {
             if (!FirstSet.canBeEmpty(rhs.get(i), tree)) return false;
@@ -91,14 +78,6 @@ public class Item {
         }
         sb.append(" ").append(ids);
         return sb.toString();
-    }
-
-    public Node getNode(int pos) {
-        var s = rule.rhs.asSequence();
-        if (pos < s.size()) {
-            return s.get(pos);
-        }
-        return null;
     }
 
     public List<Map.Entry<Node, Integer>> getSyms(Tree tree) {
@@ -146,11 +125,6 @@ public class Item {
 
         var item = (Item) other;
         return isSame(item) && lookAhead.equals(item.lookAhead);
-    }
-
-    //without lookahead
-    public boolean isSame(Item other) {
-        return dotPos == other.dotPos && rule.equals(other.rule);
     }
 
     @Override

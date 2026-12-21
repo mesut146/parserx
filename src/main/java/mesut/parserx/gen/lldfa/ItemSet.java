@@ -1,6 +1,7 @@
 package mesut.parserx.gen.lldfa;
 
 import mesut.parserx.gen.FirstSet;
+import mesut.parserx.gen.ItemSetBase;
 import mesut.parserx.gen.lr.TreeInfo;
 import mesut.parserx.gen.transform.FactorHelper;
 import mesut.parserx.nodes.Factored;
@@ -10,13 +11,10 @@ import mesut.parserx.nodes.Tree;
 
 import java.util.*;
 
-public class ItemSet {
+public class ItemSet extends ItemSetBase<Item> {
     public static int lastId = 0;
     public static boolean forceClosure = false;
-    public Set<Item> kernel = new HashSet<>();
-    public List<Item> all = new ArrayList<>();
     public boolean isStart = false;
-    public int stateId;
     public List<LLTransition> transitions = new ArrayList<>();
     public List<LLTransition> incoming = new ArrayList<>();
     @SuppressWarnings("OptionalUsedAsFieldOrParameterType")
@@ -263,19 +261,5 @@ public class ItemSet {
             return true;
         }
         return false;
-    }
-
-
-    @Override
-    public int hashCode() {
-        return stateId;
-    }
-
-    @Override
-    public boolean equals(Object obj) {
-        if (this == obj) return true;
-        if (obj.getClass() != ItemSet.class) return false;
-        ItemSet other = (ItemSet) obj;
-        return stateId == other.stateId;
     }
 }

@@ -1,31 +1,22 @@
 package mesut.parserx.gen.lr;
 
 import mesut.parserx.gen.FirstSet;
+import mesut.parserx.gen.ItemBase;
 import mesut.parserx.nodes.*;
 
 import java.util.*;
 
-public class LrItem {
+public class LrItem extends ItemBase {
     public static int lastId = 0;
     public Set<Name> lookAhead = new HashSet<>();
-    public RuleDecl rule;
-    public Sequence rhs;
-    public int dotPos;
     public Set<LrItemSet> gotoSet = new HashSet<>();
     public List<LrItem> next = new ArrayList<>();
     public LrItemSet set;
     public int id = -1;
     int hash = -1;
-    boolean first = false;
 
     public LrItem(RuleDecl rule, int dotPos) {
-        this.rule = rule;
-        this.dotPos = dotPos;
-        this.rhs = rule.rhs.asSequence();
-        if (isEpsilon()) {
-            //act as reduce
-            this.dotPos = 1;
-        }
+        super(rule, dotPos);
         id = lastId++;
     }
 
@@ -37,20 +28,9 @@ public class LrItem {
         item.next.add(this);
     }
 
-    public static boolean isEpsilon(RuleDecl decl) {
-        var rhs = decl.rhs.asSequence();
-        if (rhs.size() == 1) {
-            return rhs.get(0).isEpsilon();
-        }
-        return false;
-    }
-
+    @Override
     public boolean isReduce(Tree tree) {
         return dotPos == rhs.size() || isEpsilon();
-//        for (int i = dotPos; i < rhs.size(); i++) {
-//            if (!Helper.canBeEmpty(rhs.get(i), tree)) return false;
-//        }
-//        return true;
     }
 
     @Override
@@ -82,18 +62,6 @@ public class LrItem {
         return sb.toString();
     }
 
-    public boolean isEpsilon() {
-        return isEpsilon(rule);
-    }
-
-    public Node getNode(int pos) {
-        var s = rule.rhs.asSequence();
-        if (pos < s.size()) {
-            return s.get(pos);
-        }
-        return null;
-    }
-
     //usable symbols after dot
     public List<Map.Entry<Node, Integer>> getSyms(Tree tree) {
         List<Map.Entry<Node, Integer>> list = new ArrayList<>();
@@ -122,6 +90,10 @@ public class LrItem {
         return res;
     }
 
+    public boolean isSameNoDot(LrItem other) {
+        return Objects.equals(rule, other.rule) && rule.which.equals(other.rule.which);
+    }
+
     @Override
     public boolean equals(Object other) {
         if (this == other) return true;
@@ -132,15 +104,6 @@ public class LrItem {
 
     public boolean sameLa(LrItem other) {
         return isSame(other) && lookAhead.equals(other.lookAhead);
-    }
-
-    //without lookahead
-    public boolean isSame(LrItem other) {
-        return dotPos == other.dotPos && Objects.equals(rule, other.rule);
-    }
-
-    public boolean isSameNoDot(LrItem other) {
-        return Objects.equals(rule, other.rule) && rule.which.equals(other.rule.which);
     }
 
     @Override

@@ -1,5 +1,6 @@
 package mesut.parserx.gen.lr;
 
+import mesut.parserx.gen.ItemSetBase;
 import mesut.parserx.gen.ParserUtils;
 import mesut.parserx.gen.lldfa.ItemSet;
 import mesut.parserx.gen.lldfa.Normalizer;
@@ -185,33 +186,9 @@ public class LrDFAGen {
     }
 
 
-    void sort(List<LrItem> list) {
-        list.sort((i1, i2) -> {
-            if (i1.rule.index == i2.rule.index) {
-                return Integer.compare(i1.dotPos, i2.dotPos);
-            }
-            return Integer.compare(i1.rule.index, i2.rule.index);
-        });
-    }
-
     LrItemSet findSimilar(List<LrItem> target) {
-        sort(target);
-        for (var set : itemSets) {
-            if (target.size() != set.kernel.size()) continue;
-            var l2 = new ArrayList<>(set.kernel);
-            sort(l2);
-            var same = true;
-            for (int i = 0; i < target.size(); i++) {
-                var c = type == LrType.LR1 && target.get(i).equals(l2.get(i)) ||
-                        type == LrType.LALR1 && target.get(i).isSame(l2.get(i));
-                if (!c) {
-                    same = false;
-                    break;
-                }
-            }
-            if (same) return set;
-        }
-        return null;
+        return ItemSetBase.findSimilar(target, itemSets,
+                (i1, i2) -> type == LrType.LR1 ? i1.equals(i2) : i1.isSame(i2));
     }
 
     void doMerge(LrItem item, LrItemSet set) {

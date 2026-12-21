@@ -1,6 +1,7 @@
 package mesut.parserx.gen.lldfa;
 
 import mesut.parserx.gen.FirstSet;
+import mesut.parserx.gen.ItemSetBase;
 import mesut.parserx.gen.ParserUtils;
 import mesut.parserx.gen.lr.TreeInfo;
 import mesut.parserx.gen.transform.FactorHelper;
@@ -299,32 +300,9 @@ public class LLDfaBuilder {
         }
     }
 
-    void sort(List<Item> list) {
-        list.sort((i1, i2) -> {
-            if (i1.rule.index == i2.rule.index) {
-                return Integer.compare(i1.dotPos, i2.dotPos);
-            }
-            return Integer.compare(i1.rule.index, i2.rule.index);
-        });
-    }
-
     //find a set that has same kernel
     ItemSet findSimilar(List<Item> target) {
-        sort(target);
-        for (var set : all) {
-            if (target.size() != set.kernel.size()) continue;
-            var l2 = new ArrayList<>(set.kernel);
-            sort(l2);
-            boolean same = true;
-            for (int i = 0; i < target.size(); i++) {
-                if (!target.get(i).isSame(l2.get(i))) {
-                    same = false;
-                    break;
-                }
-            }
-            if (same) return set;
-        }
-        return null;
+        return ItemSetBase.findSimilar(target, all, (i1, i2) -> i1.isSame(i2));
     }
 
     public void mergeSameSets() {
