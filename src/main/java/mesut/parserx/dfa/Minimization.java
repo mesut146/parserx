@@ -72,12 +72,8 @@ public class Minimization {
         do {
             var temp = new StateSet();
             for (var q : new_states) {
-                for (int c : dfa.getAlphabet().map.values()) {
-                    for (var tr : q.transitions) {
-                        if (tr.input == c) {
-                            temp.addState(tr.target);
-                        }
-                    }
+                for (var tr : q.transitions) {
+                    temp.addState(tr.target);
                 }
             }
             new_states = sub(temp, reachable_states);
@@ -201,7 +197,6 @@ public class Minimization {
     }
 
     static NFA merge(NFA dfa, List<StateSet> groups) {
-        System.out.println(groups);
         for (var state : dfa.it()) {
             var found = groups.stream().anyMatch(g -> g.contains(state));
             if (!found) {

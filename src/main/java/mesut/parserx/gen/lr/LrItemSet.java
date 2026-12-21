@@ -89,10 +89,11 @@ public class LrItemSet {
                 all.stream()
                         .filter(pr -> isParent(pr, item))
                         .forEach(pr -> la.addAll(pr.follow(treeInfo.tree, pr.dotPos)));
-                if (item.lookAhead.size() != la.size()) {
+                var before = item.lookAhead.size();
+                item.lookAhead.addAll(la);
+                if (item.lookAhead.size() != before) {
                     modified = true;
                 }
-                item.lookAhead.addAll(la);
             }
         }
     }

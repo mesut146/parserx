@@ -279,7 +279,7 @@ public class Main {
                     }
                     ParserGen.genCC(tree, lang);
                     if (isTest) {
-                        File tester = new File(output, "ParserTester.java");
+                        File tester = new File(tree.options.outDir, "ParserTester.java");
                         Utils.copyRes("ParserTester.java.template", Main.class.getClassLoader(), tester);
                         Utils.compile(tester, new File(tree.options.outDir, "out"));
                     }

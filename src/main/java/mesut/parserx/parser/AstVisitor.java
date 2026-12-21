@@ -163,7 +163,7 @@ public class AstVisitor {
     public Node visitSub(Ast.sub sub) {
         var regex = visitRegex(sub.regex);
         if (sub.g1 != null) {
-            throw new RuntimeException();
+            throw new RuntimeException("character subtraction is not supported: " + sub.g1);
         }
         return regex;
     }
@@ -234,7 +234,7 @@ public class AstVisitor {
             }
             return res;
         } else {
-            throw new RuntimeException("unexpected");
+            throw new RuntimeException("unexpected simple node: " + node);
         }
     }
 

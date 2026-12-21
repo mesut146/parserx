@@ -37,6 +37,8 @@ public class Template {
     }
 
     void parts() {
+        //toString may be called more than once
+        list.clear();
         var indexes = new ArrayList<part>();
         //partition
         for (var key : varMap.keySet()) {

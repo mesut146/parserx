@@ -102,19 +102,13 @@ public class Tree {
         for (var path : includes) {
             var abs = new File(path);
             if (abs.exists()) {
-                var other = makeTree(abs);
-                mergeWith(other);
-                return;
-            } else if (file != null) {
+                mergeWith(makeTree(abs));
+            } else if (file != null && new File(file.getParent(), path).exists()) {
                 //relative
-                File refFile = new File(file.getParent(), path);
-                if (refFile.exists()) {
-                    Tree other = makeTree(refFile);
-                    mergeWith(other);
-                    return;
-                }
+                mergeWith(makeTree(new File(file.getParent(), path)));
+            } else {
+                throw new FileNotFoundException("grammar file " + path + " not found");
             }
-            throw new FileNotFoundException("grammar file " + path + " not found");
         }
     }
 
