@@ -113,7 +113,11 @@ public class CppAst {
         } else {
             c.append("std::string %s::%s::toString(){", options.astClass, rule);
             c.append("std::stringstream sb;");
-            c.append("sb << \"%s{\";", rule);
+            if (rhs.isOr()) {
+                c.append("sb << \"%s#\" << which << \"{\";", rule);
+            } else {
+                c.append("sb << \"%s{\";", rule);
+            }
             getPrint(rhs, c);
             c.append("sb << \"}\";");
             c.append("return sb.str();");
@@ -131,18 +135,28 @@ public class CppAst {
             }
         } else if (node.isSequence()) {
             Sequence s = node.asSequence();
+            c.append("bool first = true;");
             for (int i = 0; i < s.size(); i++) {
-                if (i > 0) {
-                    Node prev = s.get(i - 1);
-                    if (prev.isOptional()) {
-                        c.append("if(%s != nullptr) sb << \"%s\";", prev.astInfo.varName, options.sequenceDelimiter);
-                    } else if (prev.isStar()) {
-                        c.append("if(!%s.empty()) sb << \"%s\";", prev.asRegex().node.astInfo.varName, options.sequenceDelimiter);
-                    } else {
-                        c.append("sb << \"%s\";", options.sequenceDelimiter);
-                    }
+                Node ch = s.get(i);
+                if (ch.isOptional()) {
+                    var v = ch.asRegex().node.astInfo.varName;
+                    c.append("if(%s != nullptr){", v);
+                    c.append("if(!first) sb << \"%s\";", options.sequenceDelimiter);
+                    getPrint(ch, c);
+                    c.append("first = false;");
+                    c.append("}");
+                } else if (ch.isStar() || ch.isPlus()) {
+                    var v = ch.asRegex().node.astInfo.varName;
+                    c.append("if(!%s.empty()){", v);
+                    c.append("if(!first) sb << \"%s\";", options.sequenceDelimiter);
+                    getPrint(ch, c);
+                    c.append("first = false;");
+                    c.append("}");
+                } else {
+                    c.append("if(!first) sb << \"%s\";", options.sequenceDelimiter);
+                    getPrint(ch, c);
+                    c.append("first = false;");
                 }
-                getPrint(s.get(i), c);
             }
         } else if (node.isRegex()) {
             Regex regex = node.asRegex();
@@ -156,7 +170,7 @@ public class CppAst {
                 } else {
                     c.append("sb << %s.at(i)->toString();", v);
                 }
-                c.append("if(i < %s.size() - 1) sb << \",\";", v);
+                c.append("if(i < %s.size() - 1) sb << \"%s\";", v, options.arrayDelimiter);
                 c.append("}");
                 c.append("sb << ']';");
                 c.append("}");
@@ -171,13 +185,12 @@ public class CppAst {
             getPrint(node.asGroup().node, c);
         } else if (node.isOr()) {
             Or or = node.asOr();
+            boolean first = true;
             for (int i = 0; i < or.size(); i++) {
-                if (i == 0) {
-                    c.append("if(which == 1){");
-                } else {
-                    c.append("else if(which == %d){", i + 1);
-                }
                 Node ch = or.get(i);
+                if (ch.isEpsilon()) continue;
+                c.append("%sif(which == %d){", first ? "" : "else ", i + 1);
+                first = false;
                 if (ch.isName()) {
                     getPrint(ch, c);
                 } else {
@@ -224,7 +237,10 @@ public class CppAst {
             parent.append("int which;");
             int num = 1;
             for (Node ch : node.asOr()) {
-                if (ch.isEpsilon()) continue;
+                if (ch.isEpsilon()) {
+                    num++;
+                    continue;
+                }
                 Type clsName = new Type(outerCls, Utils.camel(outerCls.name) + num);
                 String v = outerCls.name.toLowerCase() + num;
 

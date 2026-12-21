@@ -5,14 +5,21 @@ $namespace_begin$
 #include <vector>
 #include <string>
 #include <iostream>
+#include <stdexcept>
 #include "$token_class$.h"
 
 
 constexpr const wchar_t* cMapPacked = $cMap$;
 //input id -> regex string for error reporting
 const std::string cMapRegex[] = {$cMapRegex$};
+//acc state(packed) -> isSkip
 const int skip[] = {$skip_list$};
+//acc state(packed) -> isFinal
 const int accepting[] = {$final_list$};
+//acc state(packed) -> isMore
+const int more[] = {$more$};
+//acc state -> new mode state
+const int mode_map[] = {$mode_map$};
 //id -> token name
 const std::string names[] = {$name_list$};
 //state->token id
@@ -22,6 +29,11 @@ const int max_input = $max_input$ + 1;
 const int max_trans = $max_trans$ + 1;
 
 class $lexer_class$ {
+
+public:
+$modes$
+
+private:
 
     static const int INITIAL = 0;
     static const int EOF_ = 0;
@@ -33,12 +45,12 @@ class $lexer_class$ {
     int bufPos = 0;//pos in buffer
     int bufStart = bufPos;
     char* yybuf;
+    int curMode = DEFAULT;
+    int lastState = -1;
 
-    public:
+public:
 
     $lexer_class$(std::istream& reader);
-
-    //$lexer_class$(File file);
 
     static bool getBit(const int* arr, int state);
 
@@ -54,9 +66,13 @@ class $lexer_class$ {
 
     std::string findExpected(int from);
 
+    std::string printMode();
+
     $token_class$* getEOF();
 
     void err(int backupState);
+
+    void callAction($token_class$* token, int lastState);
 
     $token_class$* $next_token$();
 
@@ -66,6 +82,8 @@ class $lexer_class$ {
     int *cMap = unpackCMap(cMapPacked);
     //state,input id -> next state
     int **trans = unpackTrans(trans_packed);
+
+$members$
 };
 
 $namespace_end$

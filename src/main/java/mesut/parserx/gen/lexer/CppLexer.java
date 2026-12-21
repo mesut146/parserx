@@ -46,10 +46,12 @@ public class CppLexer {
         header.set("lexer_class", options.lexerClass);
         header.set("token_class", options.tokenClass);
         header.set("next_token", options.lexerFunction);
-        //c++ template checks skip by token type, not by dfa state
-        header.set("skip_list", NodeList.join(skipListByType(), ","));
+        header.set("skip_list", NodeList.join(gen.skipList(), ","));
         header.set("final_list", NodeList.join(gen.acc(), ","));
+        header.set("more", NodeList.join(gen.more(), ","));
 
+        writeModes();
+        writeMembers();
         nameAndId();
         writeTrans();
         cmap();
@@ -58,23 +60,67 @@ public class CppLexer {
         Utils.write(header.toString(), file);
     }
 
+    void writeModes() {
+        var sb = new StringBuilder();
+        for (var mode : dfa.modes.entrySet()) {
+            sb.append(String.format("static const int %s = %d;\n", mode.getKey(), mode.getValue().id));
+        }
+        header.set("modes", sb.toString());
+
+        //accept state -> new mode state
+        sb.setLength(0);
+        for (int i = 0; i < gen.mode_arr.length; i++) {
+            if (i > 0) {
+                sb.append(", ");
+            }
+            sb.append(gen.mode_arr[i]);
+        }
+        header.set("mode_map", sb.toString());
+    }
+
+    void writeMembers() {
+        if (gen.tree.lexerMembers == null) {
+            header.set("members", "");
+            return;
+        }
+        var sb = new StringBuilder();
+        for (var member : gen.tree.lexerMembers.members) {
+            sb.append(member).append("\n");
+        }
+        header.set("members", sb.toString());
+    }
+
+    void writeActions() {
+        var sb = new StringBuilder();
+        if (gen.actions != null) {
+            for (var state : dfa.it()) {
+                if (!state.accepting) continue;
+                var action = gen.actions[state.id];
+                if (action == null) continue;
+                sb.append(String.format("case %d: {\n", state.id));
+                sb.append(action, 2, action.length() - 2);
+                sb.append("\nbreak;\n}\n");
+            }
+        }
+        source.set("actionCases", sb.toString());
+    }
+
+    void writePrintModes() {
+        var sb = new StringBuilder();
+        for (var mode : dfa.modes.entrySet()) {
+            sb.append(String.format("case %d: return \"%s\";\n", mode.getValue().id, mode.getKey()));
+        }
+        source.set("printModes", sb.toString());
+    }
+
     void writeSource() throws IOException {
         source.set("lexer_class", options.lexerClass);
         source.set("token_class", options.tokenClass);
         source.set("next_token", options.lexerFunction);
+        writeActions();
+        writePrintModes();
         File file = new File(options.outDir, options.lexerClass + ".cpp");
         Utils.write(source.toString(), file);
-    }
-
-    //skip bitmap indexed by token type
-    int[] skipListByType() {
-        var arr = new boolean[gen.idMap.lastId + 1];
-        for (var state : dfa.it()) {
-            if (state.accepting && state.decl != null && state.decl.isSkip) {
-                arr[gen.idArr[state.id]] = true;
-            }
-        }
-        return LexerGenerator.makeIntArr(arr);
     }
 
     void writeTrans() {

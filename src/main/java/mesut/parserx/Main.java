@@ -246,9 +246,13 @@ public class Main {
                         generator.dfa.dump(new FileWriter(Utils.noext(tree, ".dfa")));
                     }
                     if (isTest) {
-                        File tester = new File(tree.options.outDir, "LexerTester.java");
-                        Utils.copyRes("LexerTester.java.template", Main.class.getClassLoader(), tester);
-                        Utils.compile(tester, new File(tree.options.outDir, "out"));
+                        if (lang == Lang.JAVA) {
+                            File tester = new File(tree.options.outDir, "LexerTester.java");
+                            Utils.copyRes("LexerTester.java.template", Main.class.getClassLoader(), tester);
+                            Utils.compile(tester, new File(tree.options.outDir, "out"));
+                        } else {
+                            System.err.println("-test is only supported for java output, skipping");
+                        }
                     }
                     break;
                 }
@@ -278,10 +282,14 @@ public class Main {
                         tree.options.astClass = astClass;
                     }
                     ParserGen.genCC(tree, lang);
-                    if (isTest && lang == Lang.JAVA) {
-                        File tester = new File(tree.options.outDir, "ParserTester.java");
-                        Utils.copyRes("ParserTester.java.template", Main.class.getClassLoader(), tester);
-                        Utils.compile(tester, new File(tree.options.outDir, "out"));
+                    if (isTest) {
+                        if (lang == Lang.JAVA) {
+                            File tester = new File(tree.options.outDir, "ParserTester.java");
+                            Utils.copyRes("ParserTester.java.template", Main.class.getClassLoader(), tester);
+                            Utils.compile(tester, new File(tree.options.outDir, "out"));
+                        } else {
+                            System.err.println("-test is only supported for java output, skipping");
+                        }
                     }
                     break;
                 }
