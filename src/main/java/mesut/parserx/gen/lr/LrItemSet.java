@@ -177,6 +177,8 @@ public class LrItemSet {
         //update next
         for (var cur : parent.next) {
             cur.lookAhead.addAll(parent.lookAhead);
+            //merged items are not part of any set
+            if (cur.set == null) continue;
             cur.set.updateChildren(cur, new HashSet<>());
         }
     }

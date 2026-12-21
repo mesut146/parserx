@@ -152,6 +152,29 @@ public class LrTest {
     }
 
     @Test
+    public void defaultPrecedence() throws Exception {
+        //no assoc directives, conflicts are resolved by alternation order and left assoc default
+        Builder.tree("lr1/calc-default.g")
+                .input("1+2*3", "E#4{E#6{'1'}, Eg2#1{'+'}, E#3{E#6{'2'}, Eg1#1{'*'}, E#6{'3'}}}")
+                .input("1-2-3", "E#4{E#4{E#6{'1'}, Eg2#2{'-'}, E#6{'2'}}, Eg2#2{'-'}, E#6{'3'}}")
+                .input("-2^2", "E#2{'-', E#1{E#6{'2'}, '^', E#6{'2'}}}")
+                .lr();
+    }
+
+    @Test
+    public void lalr1() throws Exception {
+        Builder.tree("lr1/assoc.g")
+                .input("1+2", "E#2{E#1{'1'}, '+', E#1{'2'}}")
+                .input("1+2+3", "E#2{E#2{E#1{'1'}, '+', E#1{'2'}}, '+', E#1{'3'}}")
+                .input("1*2*3", "E#3{E#1{'1'}, '*', E#3{E#1{'2'}, '*', E#1{'3'}}}")
+                .lr(LrType.LALR1);
+        Builder.tree("lr1/calc.g")
+                .input("1+2", "E#6{E#2{'1'}, Eg2#1{'+'}, E#2{'2'}}")
+                .input("1+2*3", "E#6{E#2{'1'}, Eg2#1{'+'}, E#5{E#2{'2'}, Eg1#1{'*'}, E#2{'3'}}}")
+                .lr(LrType.LALR1);
+    }
+
+    @Test
     public void eps() throws Exception {
         Builder.tree("lr1/regex2.g")
                 .input("x", "E#1{'x', a?{}}")

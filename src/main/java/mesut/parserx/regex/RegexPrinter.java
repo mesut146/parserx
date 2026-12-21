@@ -11,8 +11,12 @@ public class RegexPrinter extends BaseVisitor<String, Void> {
 
     @Override
     public String visitString(StringNode node, Void arg) {
-        return node.value
-                //.replace("[","\\[")
+        var value = node.value;
+        //a string that is actually a character class (e.g. from nfa reader) must not be escaped
+        if (!(value.startsWith("[") && value.endsWith("]"))) {
+            value = value.replace("[", "\\[");
+        }
+        return value
                 .replace("*","\\*")
                 .replace("+","\\+")
                 .replace("?","\\?")

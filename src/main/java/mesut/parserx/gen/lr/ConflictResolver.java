@@ -118,11 +118,12 @@ public class ConflictResolver {
 
     boolean handleSR(LrItem shift, Name sym, LrItem reduce, LrItemSet set) {
         var removed = false;
-        //if same rule,check assoc
-        if (shift.rule.equals(reduce.rule)) {
-            removed = tryAssoc(shift, reduce, sym, set);
-        } else {
+        //precedence from alternation order works when both items belong to the same rule
+        if (!shift.rule.equals(reduce.rule)) {
             removed = tryPrec(shift, reduce, sym, set);
+        }
+        if (!removed) {
+            removed = tryAssoc(shift, reduce, sym, set);
         }
         if (!removed) {
             var info = new ConflictInfo();
@@ -136,9 +137,24 @@ public class ConflictResolver {
         return removed;
     }
 
+    //is shift and reduce on the same precedence level (operator and its operand)
+    boolean sameLevel(LrItem shift, LrItem reduce, Name sym) {
+        if (shift.rule.ref.equals(reduce.rule.ref)) return true;
+        if (!reduce.rule.rhs.isSequence()) return false;
+        for (var node : reduce.rule.rhs.asSequence()) {
+            var nodeSym = ItemSet.sym(node);
+            if (nodeSym.equals(sym)) return true;
+            if (!nodeSym.isToken && FirstSet.tokens(nodeSym, tree).contains(sym)) return true;
+        }
+        return false;
+    }
+
     boolean tryAssoc(LrItem shift, LrItem reduce, Name sym, LrItemSet set) {
-        var removed = false;
-        if (shift.rule.rhs.asSequence().assocLeft) {
+        if (!sameLevel(shift, reduce, sym)) return false;
+        var seq = reduce.rule.rhs.isSequence() ? reduce.rule.rhs.asSequence() : null;
+        //no assoc directive means left associative, same as ll parser
+        var left = seq == null || seq.assocLeft || !seq.assocRight;
+        if (left) {
             //keep reduce,remove shift
             removeItem(set, shift);
             //closure too
@@ -152,24 +168,19 @@ public class ConflictResolver {
                     removeItem(set, item);
                 }
             }
-            removed = true;
-        } else if (shift.rule.rhs.asSequence().assocRight) {
+        } else {
             //keep shift,remove reduce
-            FirstSet.firstSet(sym,tree,false).forEach(tok->reduce.lookAhead.remove(tok));
+            FirstSet.firstSet(sym, tree, false).forEach(tok -> reduce.lookAhead.remove(tok));
             if (reduce.lookAhead.isEmpty()) {
                 removeItem(set, reduce);
             }
-            removed = true;
         }
-        //no assoc
-        //prefer shift
-        if (removed) {
-            if (LrDFAGen.debug) {
-                System.out.printf("assoc is used on %s sym=%s\nitem1=%s\nitem2=%s\n", set.stateId, sym, shift, reduce);
-            }
-            this.isResolved = true;
+        if (LrDFAGen.debug) {
+            System.out.printf("assoc is used on %s sym=%s preferred=%s\nitem1=%s\nitem2=%s\n",
+                    set.stateId, sym, left ? "reduce" : "shift", shift, reduce);
         }
-        return removed;
+        this.isResolved = true;
+        return true;
     }
 
     private boolean tryPrec(LrItem shift, LrItem reduce, Name sym, LrItemSet set) {

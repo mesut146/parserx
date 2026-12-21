@@ -15,7 +15,8 @@ import java.util.Set;
 //make la set for non start rules
 public class LaFinder extends BaseVisitor<Void, Void> {
 
-    static Map<Name, Set<Name>> done = new HashMap<>();
+    //cache per grammar, otherwise lookaheads leak between different grammars
+    static Map<Tree, Map<Name, Set<Name>>> done = new HashMap<>();
     public Tree tree;
     Set<Name> set = new HashSet<>();
     Name ref;
@@ -27,6 +28,7 @@ public class LaFinder extends BaseVisitor<Void, Void> {
     public static Set<Name> computeLa(Name ref, Tree tree) {
         var finder = new LaFinder(tree);
         finder.ref = ref;
+        var done = LaFinder.done.computeIfAbsent(tree, t -> new HashMap<>());
         if (done.containsKey(ref)) return done.get(ref);
         done.put(ref, finder.set);
         if (ref.equals(tree.start)) {
