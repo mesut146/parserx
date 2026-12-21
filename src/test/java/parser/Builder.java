@@ -90,17 +90,17 @@ public class Builder {
     }
 
     public void tokenize() throws Exception {
+        //compile once, then run all inputs
+        var inputs = new ArrayList<String>();
         for (var in : cases) {
-            try {
-                if (in.isFile) {
-                    RealTest.check(tree, true, in.input);
-                } else {
-                    RealTest.check(tree, in.input);
-                }
-            } catch (Exception e) {
-                System.out.println("case failed " + in.input);
-                e.printStackTrace();
+            if (in.isFile) {
+                RealTest.check(tree, true, in.input);
+            } else {
+                inputs.add(in.input);
             }
+        }
+        if (!inputs.isEmpty()) {
+            RealTest.check(tree, inputs.toArray(new String[0]));
         }
     }
 }

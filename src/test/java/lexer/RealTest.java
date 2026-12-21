@@ -8,6 +8,9 @@ import mesut.parserx.nodes.Tree;
 import mesut.parserx.utils.Utils;
 
 import java.io.*;
+import java.lang.reflect.InvocationTargetException;
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.nio.file.*;
 
 public class RealTest {
@@ -30,20 +33,17 @@ public class RealTest {
 
         Env.compile(tree, tester, out.getName());
 
-        for (String s : in) {
-            ProcessBuilder runner;
-            if (file) {
-                runner = new ProcessBuilder("java", "-cp", "./", "LexerTester", "-file", s);
-            }
-            else {
-                runner = new ProcessBuilder("java", "-cp", "./", "LexerTester", s);
-            }
-            runner.directory(out);
-            runner.redirectErrorStream(true);
-            Process p2 = runner.start();
-            System.out.print(Utils.read(p2.getInputStream()));
-            if (p2.waitFor() != 0) {
-                throw new RuntimeException("err for input " + s);
+        //run in process instead of starting a jvm for every input
+        try (var cl = new URLClassLoader(new URL[]{out.toURI().toURL()})) {
+            var cls = cl.loadClass("LexerTester");
+            var method = cls.getDeclaredMethod("tokens", String.class);
+            for (String s : in) {
+                String data = file ? Utils.read(new File(s)) : s;
+                try {
+                    System.out.println(method.invoke(null, data));
+                } catch (InvocationTargetException e) {
+                    throw new RuntimeException("err for input " + s, e.getCause());
+                }
             }
         }
     }

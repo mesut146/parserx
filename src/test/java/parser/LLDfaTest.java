@@ -191,10 +191,6 @@ public class LLDfaTest {
                 .input("aceb", "E#1{'a', S1#2{'c', S3#1{'e', S1#1{'b'}}}}")
                 .input("acey", "E#2{'a', 'c', 'e', 'y'}")
                 .check();
-        astSimple();
-        rr_loop();
-        multi();
-        sr();
         Builder.tree("lldfa/expand.g").rule("E")
                 .dump()
                 .input("ax", "E#1{A#1{'a'}, 'x'}")
