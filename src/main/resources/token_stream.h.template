@@ -1,0 +1,62 @@
+#pragma once
+
+#include <vector>
+#include <string>
+#include <stdexcept>
+
+#include "$lexer_class$.h"
+
+class $token_stream_class$ {
+    $lexer_class$& lexer;
+    std::vector<$token_class$*> tokens;
+    int pos = 0;
+
+public:
+    $token_class$* la;
+
+    $token_stream_class$($lexer_class$& lexer) : lexer(lexer) {
+        la = lexer.$lexer_function$();
+        tokens.push_back(la);
+    }
+
+    //advance without consuming
+    void pop() {
+        pos++;
+        if (pos < (int) tokens.size()) {
+            la = tokens[pos];
+        } else {
+            la = lexer.$lexer_function$();
+            tokens.push_back(la);
+        }
+    }
+
+    void pop(int type, const std::string& name) {
+        if (la->type != type) {
+            throw std::runtime_error("unexpected token: " + la->toString() + " expecting: " + name);
+        }
+        pop();
+    }
+
+    $token_class$* consume(int type, const std::string& name) {
+        if (la->type != type) {
+            throw std::runtime_error("unexpected token: " + la->toString() + " expecting: " + name);
+        }
+        $token_class$* res = la;
+        if (tokens.empty()) {
+            throw std::runtime_error("bug");
+        }
+        tokens.erase(tokens.begin());
+        if (tokens.empty()) {
+            la = lexer.$lexer_function$();
+            tokens.push_back(la);
+        } else {
+            la = tokens.front();
+        }
+        return res;
+    }
+
+    void unmark() {
+        la = tokens.front();
+        pos = 0;
+    }
+};

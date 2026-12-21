@@ -37,7 +37,8 @@ int* $lexer_class$::unpackCMap(const wchar_t* str){
     int pos = 0;
     static int* arr = new int[0x010FFFF];//covers all code points
     std::fill(arr, arr + 0x010FFFF, -1);//unused chars leads error
-    while(pos < max_input * 3){
+    //max_input is alphabet size + 1, packed string has exactly (max_input - 1) ranges
+    while(pos < (max_input - 1) * 3){
         int left = str[pos++];
         int right = str[pos++];
         int id = str[pos++];

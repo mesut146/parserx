@@ -37,7 +37,7 @@ public class CppAst {
             if (decl.rhs.isOr()) {
                 int id = 1;
                 for (Node ch : decl.rhs.asOr()) {
-                    String alt = decl.baseName() + id;
+                    String alt = Utils.camel(decl.baseName()) + id;
                     sourceWriter.append("%s::%s::%s::%s() = default;", options.astClass, decl.baseName(), alt, alt);
                     writePrinter(alt, ch, sourceWriter, true);
 
@@ -90,7 +90,7 @@ public class CppAst {
             //forward alts
             int id = 1;
             for (Node ch : decl.rhs.asOr()) {
-                astWriter.append("class %s;", decl.baseName() + id);
+                astWriter.append("class %s;", Utils.camel(decl.baseName()) + id);
                 id++;
             }
             astWriter.append("");
@@ -135,7 +135,7 @@ public class CppAst {
                 if (i > 0) {
                     Node prev = s.get(i - 1);
                     if (prev.isOptional()) {
-                        c.append("if(%s != null) sb << \"%s\";", prev.astInfo.varName, options.sequenceDelimiter);
+                        c.append("if(%s != nullptr) sb << \"%s\";", prev.astInfo.varName, options.sequenceDelimiter);
                     } else if (prev.isStar()) {
                         c.append("if(!%s.empty()) sb << \"%s\";", prev.asRegex().node.astInfo.varName, options.sequenceDelimiter);
                     } else {
@@ -164,7 +164,7 @@ public class CppAst {
                 if (regex.node.asName().isToken) {
                     c.append("if(%s != nullptr) sb << %s->value;", v, v);
                 } else {
-                    c.append("if(%s != nullptr) sb << %s.toString();", v, v);
+                    c.append("if(%s != nullptr) sb << %s->toString();", v, v);
                 }
             }
         } else if (node.isGroup()) {
@@ -198,12 +198,9 @@ public class CppAst {
         } else if (node.isName()) {
             node.astInfo.outerVar = outerVar;
             Name name = node.asName();
-            //check if user supplied var name
-            String varName = name.astInfo.varName;
-            if (varName == null) {
-                varName = vName(name, outerCls.toString());
-                name.astInfo.varName = varName;
-            }
+            //recompute: a c++ member must not hide its own type name
+            String varName = vName(name, outerCls.toString());
+            name.astInfo.varName = varName;
             parent.append("%s* %s;", name.isToken ? options.tokenClass : name.name, varName);
         } else if (node.isRegex()) {
             node.astInfo.outerVar = outerVar;
@@ -211,13 +208,13 @@ public class CppAst {
             Node ch = regex.node;
             if (regex.isOptional()) {
                 model(ch, outerCls, outerVar, parent);
+                //keep regex info in sync for printers
+                regex.astInfo.varName = ch.astInfo.varName;
             } else {
                 Name name = ch.asName();
-                String vname = ch.astInfo.varName;
-                if (vname == null) {
-                    vname = vName(name, outerCls.toString());
-                    ch.astInfo.varName = vname;
-                }
+                String vname = vName(name, outerCls.toString());
+                ch.astInfo.varName = vname;
+                regex.astInfo.varName = vname;
                 ch.astInfo.isInLoop = true;
                 ch.astInfo.outerVar = outerVar;
                 String type = name.isToken ? options.tokenClass : name.name;
@@ -243,6 +240,7 @@ public class CppAst {
                 c.append("class %s{", clsName.name);
                 c.append("public:");
                 c.append("%s();", clsName.name);//ctor
+                c.append("%s* holder;", outerCls.cpp());
                 model(ch, clsName, v, c);
                 c.append("std::string toString();");
                 c.append("};");
@@ -258,9 +256,15 @@ public class CppAst {
     //make incremental variable name with class scoped
     public String vName(Name name, String cls) {
         int i = varCount.get(cls, name.name);
-        if (i == 1) {
-            return name.name;
+        var base = name.name;
+        //a member named like its own type hides the type in c++
+        var typeName = name.isToken ? options.tokenClass : name.name;
+        if (base.equals(typeName)) {
+            base += "_";
         }
-        return name.name + i;
+        if (i == 1) {
+            return base;
+        }
+        return base + i;
     }
 }

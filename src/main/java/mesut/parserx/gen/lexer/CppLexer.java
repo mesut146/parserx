@@ -46,7 +46,8 @@ public class CppLexer {
         header.set("lexer_class", options.lexerClass);
         header.set("token_class", options.tokenClass);
         header.set("next_token", options.lexerFunction);
-        header.set("skip_list", NodeList.join(gen.skipList(), ","));
+        //c++ template checks skip by token type, not by dfa state
+        header.set("skip_list", NodeList.join(skipListByType(), ","));
         header.set("final_list", NodeList.join(gen.acc(), ","));
 
         nameAndId();
@@ -63,6 +64,17 @@ public class CppLexer {
         source.set("next_token", options.lexerFunction);
         File file = new File(options.outDir, options.lexerClass + ".cpp");
         Utils.write(source.toString(), file);
+    }
+
+    //skip bitmap indexed by token type
+    int[] skipListByType() {
+        var arr = new boolean[gen.idMap.lastId + 1];
+        for (var state : dfa.it()) {
+            if (state.accepting && state.decl != null && state.decl.isSkip) {
+                arr[gen.idArr[state.id]] = true;
+            }
+        }
+        return LexerGenerator.makeIntArr(arr);
     }
 
     void writeTrans() {

@@ -278,7 +278,7 @@ public class Main {
                         tree.options.astClass = astClass;
                     }
                     ParserGen.genCC(tree, lang);
-                    if (isTest) {
+                    if (isTest && lang == Lang.JAVA) {
                         File tester = new File(tree.options.outDir, "ParserTester.java");
                         Utils.copyRes("ParserTester.java.template", Main.class.getClassLoader(), tester);
                         Utils.compile(tester, new File(tree.options.outDir, "out"));
@@ -317,7 +317,7 @@ public class Main {
                     } else {
                         type = LrType.LALR1;
                     }
-                    LrCodeGen gen = new LrCodeGen(tree, type);
+                    LrCodeGen gen = new LrCodeGen(tree, type, lang);
                     gen.gen();
                     if (hasDot) {
                         File dotFile = new File(tree.options.outDir, Utils.noext(input.getName(), "-dfa.dot"));

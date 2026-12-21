@@ -21,19 +21,29 @@ public class LrCodeGen {
     public Options options;
     public LrDFAGen gen;
     LrType type;
+    Lang lang;
     IdMap idMap;
     Template template;
     TreeSet<RuleDecl> ruleSet = new TreeSet<>(Comparator.comparingInt(rd -> rd.index));
 
     public LrCodeGen(Tree tree, LrType type) {
+        this(tree, type, Lang.JAVA);
+    }
+
+    public LrCodeGen(Tree tree, LrType type, Lang lang) {
         this.gen = new LrDFAGen(tree, type);
         this.options = tree.options;
         this.type = type;
+        this.lang = lang;
     }
 
     public void gen() throws IOException {
         gen.generate();
         gen.checkAndReport();
+        if (lang == Lang.CPP) {
+            new LrCodeGenCpp(gen, options).gen();
+            return;
+        }
         idMap = LexerGenerator.gen(gen.tree, Lang.JAVA).idMap;
 
         template = new Template("lalr1.java.template");

@@ -21,6 +21,8 @@ public class ParserGen {
         AstGen.gen(tree, target);
         if (target == Lang.JAVA) {
             new CcStateGenJava(tree).gen();
+        } else if (target == Lang.CPP) {
+            new CcStateGenCpp(tree).gen();
         } else {
             throw new RuntimeException("not yet");
         }
