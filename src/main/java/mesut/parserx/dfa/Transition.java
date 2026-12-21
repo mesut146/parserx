@@ -6,7 +6,6 @@ import java.util.Objects;
 
 //a single arrow
 public class Transition {
-    public static Alphabet alphabet;
     public State from;
     public State target;
     public int input;
@@ -42,6 +41,10 @@ public class Transition {
 
     @Override
     public String toString() {
+        return toString(null);
+    }
+
+    public String toString(Alphabet alphabet) {
         return "Transition{" +
                 "state=" + from +
                 ", target=" + target +

@@ -33,7 +33,6 @@ public class RegexBuilder {
     }
 
     public Node buildRegex() {
-        Transition.alphabet = alphabet;
         //make initial not incoming
         if (!nfa.findIncoming(nfa.initialState).isEmpty()) {
             var newInit = nfa.newState();

@@ -64,7 +64,6 @@ public class La1RegexBuilder {
         this.all = builder.rules.get(curRule);
         this.initialState = builder.firstSets.get(curRule);
         groups = new HashMap<>();
-        System.out.println("building regex for  " + curRule);
         Name.debug = true;
         fillAlts2();
         mergeSameSets();

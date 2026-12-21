@@ -15,20 +15,24 @@ import java.util.Set;
 //make la set for non start rules
 public class LaFinder extends BaseVisitor<Void, Void> {
 
-    //cache per grammar, otherwise lookaheads leak between different grammars
-    static Map<Tree, Map<Name, Set<Name>>> done = new HashMap<>();
     public Tree tree;
     Set<Name> set = new HashSet<>();
     Name ref;
+    //cache shared by one computation, prevents infinite recursion on cyclic rules
+    Map<Name, Set<Name>> done;
 
-    public LaFinder(Tree tree) {
+    public LaFinder(Tree tree, Map<Name, Set<Name>> done) {
         this.tree = tree;
+        this.done = done;
     }
 
     public static Set<Name> computeLa(Name ref, Tree tree) {
-        var finder = new LaFinder(tree);
+        return computeLa(ref, tree, new HashMap<>());
+    }
+
+    static Set<Name> computeLa(Name ref, Tree tree, Map<Name, Set<Name>> done) {
+        var finder = new LaFinder(tree, done);
         finder.ref = ref;
-        var done = LaFinder.done.computeIfAbsent(tree, t -> new HashMap<>());
         if (done.containsKey(ref)) return done.get(ref);
         done.put(ref, finder.set);
         if (ref.equals(tree.start)) {
@@ -52,7 +56,7 @@ public class LaFinder extends BaseVisitor<Void, Void> {
                     Sequence rest = new Sequence(seq.list.subList(i + 1, seq.size()));
                     set.addAll(FirstSet.tokens(rest, tree));
                     if (FirstSet.canBeEmpty(rest, tree)) {
-                        set.addAll(computeLa(curRule.ref, tree));
+                        set.addAll(computeLa(curRule.ref, tree, done));
                     }
                 }
                 match = true;
@@ -65,13 +69,13 @@ public class LaFinder extends BaseVisitor<Void, Void> {
                 if (i < seq.size() - 1) {
                     var rest = new Sequence(seq.list.subList(i + 1, seq.size()));
                     if (FirstSet.canBeEmpty(rest, tree)) {
-                        set.addAll(computeLa(curRule.ref, tree));
+                        set.addAll(computeLa(curRule.ref, tree, done));
                     }
                     set.addAll(FirstSet.tokens(rest, tree));
                 }
             }
             if (match && i == seq.size() - 1) {
-                set.addAll(computeLa(curRule.ref, tree));
+                set.addAll(computeLa(curRule.ref, tree, done));
             }
         }
         return null;

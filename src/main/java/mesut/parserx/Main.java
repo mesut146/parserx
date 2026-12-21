@@ -27,6 +27,11 @@ public class Main {
     static List<String> cmds = Arrays.asList("-left", "-epsilon",
             "-optimize", "-dfa", "-nfa", "-nfa2dfa", "-regex", "-lldfa", "-lexer", "-lalr1", "-lr1");
 
+    //options that take a value as the next argument
+    static List<String> valueOptions = Arrays.asList(
+            "-input", "-in", "-output", "-out", "-package", "-pkg",
+            "-lexerClass", "-lexerFunc", "-tokenClass", "-parserClass", "-astClass", "-lang");
+
     static String usageStr = "usage:\n" +
             "java -jar <jarfile> <command>\n" +
             "commands are;\n" +
@@ -74,6 +79,11 @@ public class Main {
         boolean optimize = false;
         for (int i = 1; i < args.length; i++) {
             String s = args[i];
+            if (valueOptions.contains(s) && i + 1 >= args.length) {
+                System.err.println("missing value for option '" + s + "'");
+                printUsage();
+                return;
+            }
             if (s.equals("-input") || s.equals("-in")) {
                 input = new File(args[i + 1]);
                 i++;

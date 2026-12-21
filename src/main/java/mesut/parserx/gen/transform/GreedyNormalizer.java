@@ -89,8 +89,10 @@ public class GreedyNormalizer extends Transformer {
                 infos.add(info);
                 cur = info.one;
             }
-            System.out.println("sym=" + sym.sym);
-            System.out.println("factors=" + factors);
+            if (debug) {
+                System.out.println("sym=" + sym.sym);
+                System.out.println("factors=" + factors);
+            }
             List<Node> ors = new ArrayList<>();
             List<Node> fs = new ArrayList<>();
             for (int k = 0; k < factors.size(); k++) {
