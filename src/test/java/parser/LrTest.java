@@ -152,6 +152,22 @@ public class LrTest {
     }
 
     @Test
+    public void ielr() throws Exception {
+        //lr1.g is LR(1) but not LALR(1), ielr must parse it like LR(1)
+        Builder.tree("lr1/lr1.g")
+                .input("aea", "S#1{'a', E{'e'}, 'a'}")
+                .input("beb", "S#2{'b', E{'e'}, 'b'}")
+                .input("aeb", "S#3{'a', F{'e'}, 'b'}")
+                .input("bea", "S#4{'b', F{'e'}, 'a'}")
+                .lr(LrType.IELR);
+        //lalr is adequate here, ielr must behave the same
+        Builder.tree("lr1/assoc.g")
+                .input("1+2", "E#2{E#1{'1'}, '+', E#1{'2'}}")
+                .input("1+2+3", "E#2{E#2{E#1{'1'}, '+', E#1{'2'}}, '+', E#1{'3'}}")
+                .lr(LrType.IELR);
+    }
+
+    @Test
     public void defaultPrecedence() throws Exception {
         //no assoc directives, conflicts are resolved by alternation order and left assoc default
         Builder.tree("lr1/calc-default.g")

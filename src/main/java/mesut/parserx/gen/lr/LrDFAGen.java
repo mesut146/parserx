@@ -103,6 +103,11 @@ public class LrDFAGen {
         prepare();
         writeGrammar();
 
+        var requested = type;
+        if (requested == LrType.IELR) {
+            //build canonical lr(1) first, then minimize
+            type = LrType.LR1;
+        }
         var firstSet = makeSet(first);
         queue.add(firstSet);
 
@@ -131,6 +136,10 @@ public class LrDFAGen {
             makeTrans(curSet, map);
         }
         acc = getTargetSet(firstSet, tree.start);
+        type = requested;
+        if (requested == LrType.IELR) {
+            new IelrMinimizer(this).minimize();
+        }
         if (tree.options.dump) {
             try {
                 File table = Utils.noext(tree, "-table.dot");

@@ -25,7 +25,7 @@ import java.util.List;
 public class Main {
 
     static List<String> cmds = Arrays.asList("-left", "-epsilon",
-            "-optimize", "-dfa", "-nfa", "-nfa2dfa", "-regex", "-lldfa", "-lexer", "-lalr1", "-lr1");
+            "-optimize", "-dfa", "-nfa", "-nfa2dfa", "-regex", "-lldfa", "-lexer", "-lalr1", "-lr1", "-ielr");
 
     //options that take a value as the next argument
     static List<String> valueOptions = Arrays.asList(
@@ -45,6 +45,7 @@ public class Main {
             "-lexer [-test] [-dump] [-out <path>] [-package <pkg>] [-lexerClass <cls>] [-lexerFunc <func>] [-tokenClass <cls>] generates just lexer\n" +
             "-lldfa [-test] [-out <path>] [-package <pkg>] [-parserClass <cls>] [-astClass <cls>] [..lexer options] generates LL(1) recursive descent parser\n" +
             "-lalr1 [-out <path>] [-package <pkg>] [-parserClass <cls>] [-astClass <cls>] [..lexer options] generates lalr(1) parser" +
+            "-ielr [-out <path>] [-package <pkg>] [-parserClass <cls>] [-astClass <cls>] [..lexer options] generates ielr(1) parser" +
             "-lr1 [-out <path>] [-package <pkg>] [-parserClass <cls>] [-astClass <cls>] [..lexer options] generates lr(1) parser" +
             "\ninput is given by '-in <path>' or as last argument" +
             "\noutput language is given by '-lang [java,cpp]'";
@@ -312,6 +313,7 @@ public class Main {
                     break;
                 }
                 case "-lalr1":
+                case "-ielr":
                 case "-lr1": {
                     Tree tree = Tree.makeTree(input);
                     if (output == null) {
@@ -343,6 +345,8 @@ public class Main {
                     LrType type;
                     if (cmd.equals("-lr1")) {
                         type = LrType.LR1;
+                    } else if (cmd.equals("-ielr")) {
+                        type = LrType.IELR;
                     } else {
                         type = LrType.LALR1;
                     }
