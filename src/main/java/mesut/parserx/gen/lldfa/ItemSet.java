@@ -4,7 +4,6 @@ import mesut.parserx.gen.FirstSet;
 import mesut.parserx.gen.ItemSetBase;
 import mesut.parserx.gen.lr.TreeInfo;
 import mesut.parserx.gen.transform.FactorHelper;
-import mesut.parserx.nodes.Factored;
 import mesut.parserx.nodes.Name;
 import mesut.parserx.nodes.Node;
 import mesut.parserx.nodes.Tree;
@@ -13,7 +12,6 @@ import java.util.*;
 
 public class ItemSet extends ItemSetBase<Item> {
     public static boolean forceClosure = false;
-    public boolean isStart = false;
     public List<LLTransition> transitions = new ArrayList<>();
     public List<LLTransition> incoming = new ArrayList<>();
     @SuppressWarnings("OptionalUsedAsFieldOrParameterType")
@@ -37,7 +35,6 @@ public class ItemSet extends ItemSetBase<Item> {
         if (!all.contains(item)) {
             kernel.add(item);
             all.add(item);
-            item.itemSet = this;
         }
     }
 
@@ -79,9 +76,6 @@ public class ItemSet extends ItemSetBase<Item> {
                     int newPos = gti.getNode(i).isStar() ? i : i + 1;
                     var target = new Item(gti, newPos, treeInfo.nextItemId());
                     //target.advanced = gti.getNode(i).isStar();
-                    if (target.isReduce(tree)) {
-                        it.reduceParent.add(target);
-                    }
                     //target.gotoSet2.add(gt);
                     if (!list.contains(target)) {
                         list.add(target);
@@ -243,7 +237,6 @@ public class ItemSet extends ItemSetBase<Item> {
     void addOrUpdate(Item item) {
         if (!update(item)) {
             all.add(item);
-            item.itemSet = this;
             closure(item);
         }
     }

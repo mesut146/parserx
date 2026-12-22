@@ -3,13 +3,13 @@ package mesut.parserx.gen.ast;
 import mesut.parserx.gen.CodeWriter;
 import mesut.parserx.gen.Options;
 import mesut.parserx.nodes.*;
+import mesut.parserx.utils.Debug;
 import mesut.parserx.utils.Utils;
 
 import java.io.File;
 import java.io.IOException;
 
 public class JavaAst extends BaseVisitor<Void, Void> {
-    public static boolean printTokenQuote = true;
     public Tree tree;
     CodeWriter w = new CodeWriter(true);
     Options options;
@@ -43,7 +43,7 @@ public class JavaAst extends BaseVisitor<Void, Void> {
     }
 
     void printTokenHelper() {
-        if (!printTokenQuote) return;
+        if (!Debug.printTokenQuote) return;
         w.append("");
         w.append("static void printToken(%s token, StringBuilder sb){", options.tokenClass);
         //w.append("sb.append(\"'\").append(token.value.replace(\"'\",\"\\\\'\")).append(\"'\");");
@@ -135,7 +135,7 @@ public class JavaAst extends BaseVisitor<Void, Void> {
         void printer(String expr, boolean isToken) {
             String res;
             if (isToken) {
-                if (printTokenQuote) {
+                if (Debug.printTokenQuote) {
                     res = String.format("printToken(%s, sb);", expr);
                 } else {
                     res = String.format("sb.append(%s.value);", expr);

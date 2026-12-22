@@ -1,21 +1,21 @@
-package mesut.parserx.gen.lldfa;
+package mesut.parserx.gen;
 
 //qualified ast type;
-public class Type {
+public class AstType {
     public String name;
-    public Type scope;
+    public AstType scope;
 
-    public Type(String name) {
+    public AstType(String name) {
         this.name = name;
     }
 
-    public Type(Type scope, String name) {
+    public AstType(AstType scope, String name) {
         this.scope = scope;
         this.name = name;
     }
 
-    public Type(String scope, String name) {
-        this.scope = new Type(scope);
+    public AstType(String scope, String name) {
+        this.scope = new AstType(scope);
         this.name = name;
     }
 
@@ -37,8 +37,8 @@ public class Type {
 
     @Override
     public boolean equals(Object o) {
-        if (!(o instanceof Type)) return false;
-        Type type = (Type) o;
+        if (!(o instanceof AstType)) return false;
+        AstType type = (AstType) o;
         return toString().equals(type.toString());
     }
 }

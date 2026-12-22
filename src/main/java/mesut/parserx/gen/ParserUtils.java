@@ -11,7 +11,12 @@ import java.util.Set;
 
 public class ParserUtils {
     public static String tokens = "Tokens";
-    public static Name dollar = new Name("$", true);//eof
+    //eof symbol used in lookahead sets and grammar
+    public static final Name EOF = new Name("$", true);
+
+    public static boolean isEof(Name name) {
+        return name.isToken && name.name.equals("$");
+    }
 
     public static void genTokenType(Tree tree) throws IOException {
         var options = tree.options;
@@ -40,7 +45,7 @@ public class ParserUtils {
         var sb = new StringBuilder();
         for (var it = set.iterator(); it.hasNext(); ) {
             var tok = it.next();
-            sb.append(String.format("%s == %s.%s", expr, tokens, tok.name.equals("$") ? "EOF" : tok.name));
+            sb.append(String.format("%s == %s.%s", expr, tokens, isEof(tok) ? "EOF" : tok.name));
             if (it.hasNext()) {
                 sb.append(" || ");
             }
@@ -50,6 +55,18 @@ public class ParserUtils {
 
     public static String loopExpr(Set<Name> set) {
         return loopExpr(set, peekExpr());
+    }
+
+    public static String cppLoopExpr(Set<Name> set) {
+        var sb = new StringBuilder();
+        for (var it = set.iterator(); it.hasNext(); ) {
+            var tok = it.next();
+            sb.append(String.format("ts.la->type == Tokens::%s", isEof(tok) ? "EOF_" : tok.name));
+            if (it.hasNext()) {
+                sb.append(" || ");
+            }
+        }
+        return sb.toString();
     }
 
     static String peekExpr() {

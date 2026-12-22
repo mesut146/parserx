@@ -18,11 +18,7 @@ public class Group extends Node implements Iterable<Node> {
     }
 
     public String toString() {
-        boolean backup = Or.newLine;
-        Or.newLine = false;
-        var s = varString() + "(" + node + ")";
-        Or.newLine = backup;
-        return s;
+        return varString() + "(" + node + ")";
     }
 
     @Override

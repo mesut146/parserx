@@ -1,21 +1,15 @@
 package mesut.parserx.gen.lexer;
 
 import mesut.parserx.dfa.NFA;
-import mesut.parserx.dfa.Transition;
 import mesut.parserx.gen.Options;
 import mesut.parserx.gen.Template;
-import mesut.parserx.nodes.Name;
-import mesut.parserx.nodes.Node;
 import mesut.parserx.nodes.NodeList;
-import mesut.parserx.nodes.Range;
-import mesut.parserx.utils.UnicodeUtils;
 import mesut.parserx.utils.Utils;
 
 import java.io.File;
 import java.io.IOException;
 import java.util.*;
 
-import static mesut.parserx.gen.lexer.LexerGenerator.makeOctal;
 
 public class CppLexer {
 
@@ -61,21 +55,8 @@ public class CppLexer {
     }
 
     void writeModes() {
-        var sb = new StringBuilder();
-        for (var mode : dfa.modes.entrySet()) {
-            sb.append(String.format("static const int %s = %d;\n", mode.getKey(), mode.getValue().id));
-        }
-        header.set("modes", sb.toString());
-
-        //accept state -> new mode state
-        sb.setLength(0);
-        for (int i = 0; i < gen.mode_arr.length; i++) {
-            if (i > 0) {
-                sb.append(", ");
-            }
-            sb.append(gen.mode_arr[i]);
-        }
-        header.set("mode_map", sb.toString());
+        header.set("modes", LexerEmitter.modeDecls(dfa, false));
+        header.set("mode_map", LexerEmitter.modeMap(gen));
     }
 
     void writeMembers() {
@@ -91,26 +72,11 @@ public class CppLexer {
     }
 
     void writeActions() {
-        var sb = new StringBuilder();
-        if (gen.actions != null) {
-            for (var state : dfa.it()) {
-                if (!state.accepting) continue;
-                var action = gen.actions[state.id];
-                if (action == null) continue;
-                sb.append(String.format("case %d: {\n", state.id));
-                sb.append(action, 2, action.length() - 2);
-                sb.append("\nbreak;\n}\n");
-            }
-        }
-        source.set("actionCases", sb.toString());
+        source.set("actionCases", LexerEmitter.actionCases(gen));
     }
 
     void writePrintModes() {
-        var sb = new StringBuilder();
-        for (var mode : dfa.modes.entrySet()) {
-            sb.append(String.format("case %d: return \"%s\";\n", mode.getValue().id, mode.getKey()));
-        }
-        source.set("printModes", sb.toString());
+        source.set("printModes", LexerEmitter.printModes(dfa));
     }
 
     void writeSource() throws IOException {
@@ -126,108 +92,30 @@ public class CppLexer {
     }
 
     void writeTrans() {
-        StringBuilder transWriter = new StringBuilder();
-        String indent = "        ";
-        int len = 0;
-        for (var state : dfa.it()) {
-            List<Transition> list = state.transitions;
-            transWriter.append("\"");
-            if (list == null || list.isEmpty()) {
-                transWriter.append(makeOctal(0));
-                len++;
-            } else {
-                transWriter.append(makeOctal(list.size()));
-                len++;
-                for (Transition tr : list) {
-                    transWriter.append(makeOctal(tr.input));
-                    transWriter.append(makeOctal(tr.target.id));
-                    len += 2;
-                }
-            }
-            transWriter.append("\"");
-            if (state.id <= dfa.lastState - 1) {
-                transWriter.append("\n");
-                transWriter.append(indent);
+        var chunks = LexerEmitter.transChunks(dfa);
+        var sb = new StringBuilder();
+        for (int i = 0; i < chunks.size(); i++) {
+            sb.append("\"");
+            sb.append(chunks.get(i));
+            sb.append("\"");
+            if (i < chunks.size() - 1) {
+                sb.append("\n        ");
             }
         }
-        header.set("trans", transWriter.toString());
-        source.set("trans_str_len", "" + len);
+        header.set("trans", sb.toString());
+        source.set("trans_str_len", "" + LexerEmitter.transLength(dfa));
         header.set("max_trans", "" + dfa.lastState);
     }
 
     private void nameAndId() {
-        //id list
-        StringBuilder idWriter = new StringBuilder();
-        for (var state : dfa.it()) {
-            idWriter.append(gen.idArr[state.id]);
-            if (state.id <= dfa.lastState - 1) {
-                idWriter.append(",");
-                if (state.id > 0 && state.id % 20 == 0) {
-                    idWriter.append("\n            ");
-                }
-            }
-        }
-        header.set("id_list", idWriter.toString());
-
-        //write
-        StringBuilder nameWriter = new StringBuilder();
-        int i = 0;
-        int column = 20;
-        for (Map.Entry<Name, Integer> entry : gen.tokens) {
-            if (i > 0) {
-                nameWriter.append(",");
-                if (i % column == 0) {
-                    nameWriter.append("\n");
-                }
-            }
-            nameWriter.append("\"").append(entry.getKey().name).append("\"");
-            i++;
-        }
-        header.set("name_list", nameWriter.toString());
+        header.set("id_list", LexerEmitter.idList(gen));
+        header.set("name_list", LexerEmitter.nameList(gen));
     }
 
     //write char ranges
     private void cmap() {
-        StringBuilder cmapWriter = new StringBuilder();
-        cmapWriter.append("L\"");
-        int column = 20;
-        int i = 0;
-        //sorted ranges for error report
-        TreeSet<Map.Entry<Node, Integer>> entries = new TreeSet<>(new Comparator<Map.Entry<Node, Integer>>() {
-            @Override
-            public int compare(Map.Entry<Node, Integer> o1, Map.Entry<Node, Integer> o2) {
-                return o1.getValue().compareTo(o2.getValue());
-            }
-        });
-        for (Iterator<Map.Entry<Node, Integer>> it = dfa.getAlphabet().map.entrySet().iterator(); it.hasNext(); ) {
-            Map.Entry<Node, Integer> entry = it.next();
-            Range range = entry.getKey().asRange();
-            entries.add(entry);
-            cmapWriter.append(makeOctal(range.start));
-            cmapWriter.append(makeOctal(range.end));
-            cmapWriter.append(makeOctal(entry.getValue()));
-            i++;
-            if (i % column == 0) {
-                cmapWriter.append("\"\n");//end line
-                if (it.hasNext()) {
-                    cmapWriter.append("            L\"");
-                }
-            }
-        }
-        cmapWriter.append("\"");
-        header.set("cMap", cmapWriter.toString());
-
-        StringBuilder regexWriter = new StringBuilder();
-        for (Iterator<Map.Entry<Node, Integer>> it = entries.iterator(); it.hasNext(); ) {
-            Map.Entry<Node, Integer> entry = it.next();
-            regexWriter.append("\"");
-            regexWriter.append(UnicodeUtils.escapeString(entry.getKey().toString()));
-            regexWriter.append("\"");
-            if (it.hasNext()) {
-                regexWriter.append(", ");
-            }
-        }
-        header.set("cMapRegex", regexWriter.toString());
+        header.set("cMap", LexerEmitter.cMap(dfa, "L\"", "\"\n            L\""));
+        header.set("cMapRegex", LexerEmitter.cMapRegex(LexerEmitter.sortedRanges(dfa)));
         header.set("max_input", "" + dfa.getAlphabet().size());
     }
 

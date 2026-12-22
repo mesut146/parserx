@@ -1,13 +1,14 @@
 package mesut.parserx.gen.lldfa;
 
+import mesut.parserx.gen.AstType;
 import mesut.parserx.nodes.*;
 
 //simplify a little for llrec
-public class Normalizer extends Transformer {
+public class GroupHoister extends Transformer {
 
     int groupCount = 1;
 
-    public Normalizer(Tree tree) {
+    public GroupHoister(Tree tree) {
         super(tree);
     }
 
@@ -24,7 +25,7 @@ public class Normalizer extends Transformer {
     public Node visitGroup(Group node, Void parent) {
         var cls = curRule.baseName() + "g" + groupCount;
         var tmp = new RuleDecl(cls, node.node);
-        tmp.retType = new Type(tree.options.astClass, cls);
+        tmp.retType = new AstType(tree.options.astClass, cls);
         tree.addRuleBelow(tmp, curRule);
 
         var ref = tmp.ref.copy();

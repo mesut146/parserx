@@ -3,22 +3,17 @@ package lexer;
 import common.Env;
 import mesut.parserx.dfa.Minimization;
 import mesut.parserx.dfa.NFA;
-import mesut.parserx.gen.Lang;
-import mesut.parserx.gen.lldfa.ParserGen;
 import mesut.parserx.nodes.*;
 import mesut.parserx.parser.AstVisitor;
 import mesut.parserx.parser.Lexer;
 import mesut.parserx.parser.Parser;
 import mesut.parserx.regex.RegexBuilder;
-import mesut.parserx.utils.Log;
 import mesut.parserx.utils.Utils;
 import org.junit.Assert;
 import org.junit.Ignore;
 import org.junit.Test;
-import parser.Builder;
 
 import java.io.*;
-import java.util.logging.Level;
 
 public class NfaTest {
 

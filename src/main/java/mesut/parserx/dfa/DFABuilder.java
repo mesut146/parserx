@@ -2,7 +2,6 @@ package mesut.parserx.dfa;
 
 import mesut.parserx.utils.Utils;
 
-import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.util.HashMap;

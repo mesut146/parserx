@@ -3,7 +3,7 @@ package mesut.parserx.gen.ast;
 import mesut.parserx.gen.Lang;
 import mesut.parserx.gen.AstInfo;
 import mesut.parserx.gen.lldfa.ItemSet;
-import mesut.parserx.gen.lldfa.Type;
+import mesut.parserx.gen.AstType;
 import mesut.parserx.nodes.*;
 import mesut.parserx.utils.CountingMap2;
 
@@ -15,7 +15,7 @@ public class AstGen extends BaseVisitor<Void, Void> {
     Tree tree;
     RuleDecl curRule;
     String outer;
-    Type outerCls;
+    AstType outerCls;
     CountingMap2<String, String> varCount = new CountingMap2<>();
 
     public AstGen(Tree tree) {
@@ -47,8 +47,8 @@ public class AstGen extends BaseVisitor<Void, Void> {
 
     public void gen() {
         for (var decl : tree.rules) {
-            //decl.retType = new Type(tree.options.astClass, Utils.camel(decl.baseName()) + tree.options.nodeSuffix);
-            decl.retType = new Type(tree.options.astClass, decl.baseName() + tree.options.nodeSuffix);
+            //decl.retType = new AstType(tree.options.astClass, Utils.camel(decl.baseName()) + tree.options.nodeSuffix);
+            decl.retType = new AstType(tree.options.astClass, decl.baseName() + tree.options.nodeSuffix);
             curRule = decl;
             outerCls = decl.retType;
             outer = "res";
@@ -62,7 +62,7 @@ public class AstGen extends BaseVisitor<Void, Void> {
             var ch = or.get(id - 1);
             if (ch.isEpsilon()) continue;
             ch.astInfo.which = Optional.of(id);
-            ch.astInfo.altType = new Type(curRule.retType, "Alt" + id);
+            ch.astInfo.altType = new AstType(curRule.retType, "Alt" + id);
             ch.astInfo.varName = altVar(ch);
             ch.astInfo.outerVar = outer;
             outer = ch.astInfo.varName;
@@ -77,14 +77,14 @@ public class AstGen extends BaseVisitor<Void, Void> {
         //a factor argument placeholder behaves like a name
         factored.astInfo.outerVar = outer;
         factored.astInfo.varName = getVarName(factored.original);
-        factored.astInfo.nodeType = new Type(factored.original.isToken ? tree.options.tokenClass : factored.original.name);
+        factored.astInfo.nodeType = new AstType(factored.original.isToken ? tree.options.tokenClass : factored.original.name);
         return null;
     }
 
     @Override
     public Void visitName(Name name, Void arg) {
         name.astInfo.outerVar = outer;
-        name.astInfo.nodeType = new Type(name.isToken ? tree.options.tokenClass : name.name);
+        name.astInfo.nodeType = new AstType(name.isToken ? tree.options.tokenClass : name.name);
         name.astInfo.varName = getVarName(name);
         return null;
     }
@@ -97,7 +97,7 @@ public class AstGen extends BaseVisitor<Void, Void> {
         //ch doesn't have varName
         ch.astInfo.outerVar = outer;
         ch.astInfo.varName = regex.astInfo.varName;
-        ch.astInfo.nodeType = new Type(ch.isToken ? tree.options.tokenClass : ch.name);
+        ch.astInfo.nodeType = new AstType(ch.isToken ? tree.options.tokenClass : ch.name);
         ch.astInfo.isInLoop = regex.isStar() || regex.isPlus();
         return null;
     }

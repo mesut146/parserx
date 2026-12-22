@@ -1,12 +1,12 @@
 package mesut.parserx.nodes;
 
-import mesut.parserx.gen.lldfa.Type;
+import mesut.parserx.gen.AstType;
 
 public class Parameter {
-    public Type type;
+    public AstType type;
     public String name;
 
-    public Parameter(Type type, String name) {
+    public Parameter(AstType type, String name) {
         this.type = type;
         this.name = name;
     }

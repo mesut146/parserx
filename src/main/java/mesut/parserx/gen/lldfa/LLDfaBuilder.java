@@ -18,7 +18,7 @@ import java.util.*;
 import java.util.logging.Level;
 import java.util.stream.Collectors;
 
-import static mesut.parserx.gen.ParserUtils.dollar;
+import static mesut.parserx.gen.ParserUtils.EOF;
 
 public class LLDfaBuilder {
     public Tree tree;
@@ -48,7 +48,6 @@ public class LLDfaBuilder {
     }
 
     public static void dot(PrintWriter w, Set<ItemSet> all) {
-        Item.printLa = false;
         w.println("digraph G{");
         w.println("rankdir = TD");
         w.println("ratio=\"fill\";");
@@ -170,7 +169,7 @@ public class LLDfaBuilder {
     void checkFinalAlts(Name rule, ItemSet set, Set<String> seen) {
         var alts = new TreeSet<Integer>();
         for (var item : set.all) {
-            if (item.isReduce(tree) && item.rule.ref.equals(rule) && item.lookAhead.contains(dollar) && item.first) {
+            if (item.isReduce(tree) && item.rule.ref.equals(rule) && item.lookAhead.contains(EOF) && item.first) {
                 item.rule.which.ifPresent(alts::add);
             }
         }
@@ -283,15 +282,14 @@ public class LLDfaBuilder {
         Log.log(Level.FINE, "building " + rule + " in " + tree.file.getName());
 
         var firstSet = new ItemSet(treeInfo);
-        firstSet.isStart = true;
         firstSets.put(rule, firstSet);
         Set<Name> la;
         if (rule.equals(tree.start)) {
             la = new HashSet<>();
-            la.add(ParserUtils.dollar);
+            la.add(ParserUtils.EOF);
         } else {
             la = LaFinder.computeLa(rule, tree);
-            la.add(ParserUtils.dollar);
+            la.add(ParserUtils.EOF);
         }
         for (var firstDecl : treeInfo.ruleMap.get(rule)) {
             var firstItem = new Item(firstDecl, 0, treeInfo.nextItemId());
@@ -387,15 +385,6 @@ public class LLDfaBuilder {
         }
     }
 
-    void fillAlt() {
-        for (var set : all) {
-            for (var tr : set.transitions) {
-                if (tr.target.which.isPresent()) {
-                    tr.symbol.astInfo.which = tr.target.which;
-                }
-            }
-        }
-    }
 
     Optional<Integer> findWhich(ItemSet target, Name curRule) {
         var res = target.all.stream().filter(set -> isFinal(set, curRule)).findFirst();
@@ -406,7 +395,7 @@ public class LLDfaBuilder {
     }
 
     boolean isFinal(Item item, Name curRule) {
-        return item.isReduce(tree) && item.rule.ref.equals(curRule) && item.lookAhead.contains(dollar) && item.first;
+        return item.isReduce(tree) && item.rule.ref.equals(curRule) && item.lookAhead.contains(EOF) && item.first;
     }
 
     void addMap(Map<Node, LLTransition> map, Node sym, LLTransition.ItemPair pair, ItemSet from) {
@@ -448,44 +437,6 @@ public class LLDfaBuilder {
         return ItemSetBase.findSimilar(target, all, (i1, i2) -> i1.isSame(i2));
     }
 
-    public void mergeSameSets() {
-        while (true) {
-            var any = false;
-            for (var set1 : all) {
-                //find similar sets
-                var similars = new HashSet<ItemSet>();
-                for (var set2 : all) {
-                    if (set2 == set1) continue;
-                    if (isSame(set1, set2)) {
-                        similars.add(set2);
-                        any = true;
-                    }
-                }
-                //remove sets
-                if (!similars.isEmpty()) {
-                    Log.log(Level.FINE, "group " + set1.stateId + "," + similars.stream().map(s -> String.valueOf(s.stateId)).collect(Collectors.joining(",")));
-                    similars.forEach(all::remove);
-                    merge(similars, set1);
-                    //groups.put(similars, set1);
-                    break;
-                }
-            }
-            if (!any) break;
-        }
-    }
-
-    private void merge(HashSet<ItemSet> similars, ItemSet set1) {
-        for (var set : all) {
-            for (var tr : set.transitions) {
-                if (similars.contains(tr.from)) {
-                    tr.from = set1;
-                }
-                if (similars.contains(tr.target)) {
-                    tr.target = set1;
-                }
-            }
-        }
-    }
 
     //dump only transitions
     public void dump(OutputStream os) {
@@ -516,7 +467,6 @@ public class LLDfaBuilder {
 
     public void dumpItems(OutputStream os) {
         PrintWriter w = new PrintWriter(os);
-        Item.printLa = false;
         for (var e : this.rules.entrySet()) {
             w.println("----------------------------------");
             w.println("//" + e.getKey());

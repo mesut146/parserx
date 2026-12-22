@@ -5,6 +5,7 @@ import mesut.parserx.gen.FirstSet;
 import mesut.parserx.gen.Helper;
 import mesut.parserx.nodes.*;
 import mesut.parserx.utils.CountingMap2;
+import mesut.parserx.utils.Debug;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -12,7 +13,6 @@ import java.util.List;
 import java.util.Set;
 
 public class GreedyNormalizer extends Transformer {
-    public static boolean debug = true;
     Tree tree;
     boolean modified;
     Puller puller;
@@ -61,7 +61,7 @@ public class GreedyNormalizer extends Transformer {
             if (a instanceof Factored) continue;
             TailInfo sym = hasGreedyTail(a, FirstSet.firstSet(b, tree), tree);
             if (sym == null) continue;
-            if (debug) {
+            if (Debug.greedy) {
                 System.out.println("greediness in " + curRule.ref);
                 System.out.println(seq);
             }
@@ -96,7 +96,7 @@ public class GreedyNormalizer extends Transformer {
                 infos.add(info);
                 cur = info.one;
             }
-            if (debug) {
+            if (Debug.greedy) {
                 System.out.println("sym=" + sym.sym);
                 System.out.println("factors=" + factors);
             }
@@ -133,7 +133,7 @@ public class GreedyNormalizer extends Transformer {
             List<Node> res = new ArrayList<>(seq.list);
             res.remove(i + 1);
             res.set(i, new Group(Or.make(ors)));
-            if (debug) System.out.println("res=" + res);
+            if (Debug.greedy) System.out.println("res=" + res);
             return Sequence.make(res);
         }
         return seq;

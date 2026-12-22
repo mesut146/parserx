@@ -7,8 +7,6 @@ import java.util.List;
 // rule1 | rule2 | rule3...
 public class Or extends NodeList {
 
-    public static boolean newLine = false;
-
     public Or(Node... args) {
         this(Arrays.asList(args));
     }
@@ -36,25 +34,6 @@ public class Or extends NodeList {
     public static Node make(List<Node> list) {
         if (list.size() == 1) return list.get(0);
         return new Or(list);
-    }
-
-    public String withNewline() {
-        StringBuilder sb = new StringBuilder();
-        boolean first = true;
-        for (Iterator<Node> it = list.iterator(); it.hasNext(); ) {
-            Node node = it.next();
-            sb.append("   ");
-            if (first) {
-                sb.append(" ");//to adjust bar
-            }
-            sb.append(node.withLabel());
-            sb.append("\n");
-            if (it.hasNext()) {
-                sb.append("|");
-            }
-            first = false;
-        }
-        return sb.toString();
     }
 
     @Override

@@ -18,7 +18,7 @@ public class ParserGen {
         tree.prepare();
         //LexerGenerator.gen(tree, target);
         //todo greedy normalizer needs ast info for rules it creates after this point
-        new Normalizer(tree).normalize();
+        new GroupHoister(tree).normalize();
         AstGen.gen(tree, target);
         if (target == Lang.JAVA) {
             new CcStateGenJava(tree).gen();
@@ -52,7 +52,7 @@ public class ParserGen {
             } else {
                 w.append("%s res = new %s();", decl.retType, decl.retType);
             }
-            var nw = new NormalWriter(w, tree);
+            var nw = new RecursiveDescentWriter(w, tree);
             nw.curRule = decl;
             decl.rhs.accept(nw, null);
             w.append("return res;");

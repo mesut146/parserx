@@ -7,7 +7,7 @@ import mesut.parserx.gen.FirstSet;
 import mesut.parserx.gen.Helper;
 import mesut.parserx.gen.Options;
 import mesut.parserx.gen.PrepareTree;
-import mesut.parserx.gen.lldfa.Type;
+import mesut.parserx.gen.AstType;
 import mesut.parserx.parser.AstVisitor;
 import mesut.parserx.utils.CountingMap;
 
@@ -166,8 +166,8 @@ public class Tree {
         }
     }
 
-    public Type getType(Name name) {
-        if (name.isToken) return new Type(options.tokenClass);
+    public AstType getType(Name name) {
+        if (name.isToken) return new AstType(options.tokenClass);
         return getRule(name).retType;
     }
 

@@ -7,6 +7,15 @@ import java.io.File;
 import java.io.FileOutputStream;
 
 public class Debug {
+    //printing/debug flags shared by the whole process
+    public static boolean printVarName = true;
+    public static boolean printTokenQuote = true;
+    public static boolean printLookahead = false;
+    public static boolean printRuleIndex = false;
+    public static boolean printNameWhich = false;
+    public static boolean greedy = false;
+    public static boolean lr = false;
+    public static boolean ll = false;
 
     public static void dot(Tree tree, LLDfaBuilder builder) {
         try {

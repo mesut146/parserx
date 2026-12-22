@@ -20,7 +20,6 @@ import java.util.TreeSet;
 public class LrCodeGen {
     public Options options;
     public LrDFAGen gen;
-    LrType type;
     Lang lang;
     IdMap idMap;
     Template template;
@@ -33,7 +32,6 @@ public class LrCodeGen {
     public LrCodeGen(Tree tree, LrType type, Lang lang) {
         this.gen = new LrDFAGen(tree, type);
         this.options = tree.options;
-        this.type = type;
         this.lang = lang;
     }
 
@@ -164,8 +162,8 @@ public class LrCodeGen {
         sb.append(pack(gen.acc.stateId));
         sb.append(pack(1));
         for (var item : gen.acc.kernel) {
-            if (item.isReduce(gen.tree) && item.rule.ref.equals(gen.start.ref) && item.lookAhead.contains(ParserUtils.dollar)) {
-                sb.append(pack(idMap.getId(IdMap.EOF)));
+            if (item.isReduce(gen.tree) && item.rule.ref.equals(gen.start.ref) && item.lookAhead.contains(ParserUtils.EOF)) {
+                sb.append(pack(idMap.getId(ParserUtils.EOF)));
                 break;
             }
         }

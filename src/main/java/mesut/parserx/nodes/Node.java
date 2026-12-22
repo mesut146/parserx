@@ -2,11 +2,11 @@ package mesut.parserx.nodes;
 
 import mesut.parserx.gen.AstInfo;
 import mesut.parserx.gen.Copier;
+import mesut.parserx.utils.Debug;
 
 //base class used in grammar file
 public abstract class Node {
 
-    public static boolean printVarName = true;
     public String label;//name in alternation
     public String action;
     public AstInfo astInfo = new AstInfo();
@@ -52,14 +52,6 @@ public abstract class Node {
     }
 
 
-    public boolean isBracket() {
-        return this instanceof Bracket;
-    }
-
-    public Bracket asBracket() {
-        return (Bracket) this;
-    }
-
     public boolean isRange() {
         return this instanceof Range;
     }
@@ -102,12 +94,8 @@ public abstract class Node {
         return (T) new Copier(null).transformNode(this, null);
     }
 
-    public boolean isDot() {
-        return this instanceof Dot;
-    }
-
     protected String varString() {
-        if (printVarName && astInfo.varName != null) return astInfo.varName + "=";
+        if (Debug.printVarName && astInfo.varName != null) return astInfo.varName + "=";
         return "";
     }
 

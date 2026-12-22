@@ -5,13 +5,13 @@ import mesut.parserx.gen.FirstSet;
 import mesut.parserx.gen.ParserUtils;
 import mesut.parserx.nodes.*;
 
-public class NormalWriter extends BaseVisitor<Void, Void> {
+public class RecursiveDescentWriter extends BaseVisitor<Void, Void> {
     CodeWriter w;
     Tree tree;
     int index = 0;
     Node prev;
 
-    public NormalWriter(CodeWriter w, Tree tree) {
+    public RecursiveDescentWriter(CodeWriter w, Tree tree) {
         this.w = w;
         this.tree = tree;
     }

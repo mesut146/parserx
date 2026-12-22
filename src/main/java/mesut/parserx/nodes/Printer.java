@@ -14,22 +14,6 @@ public class Printer extends BaseVisitor<String, Void> {
         return tree.toString();
     }
 
-    public String printRule(RuleDecl decl) {
-        StringBuilder sb = new StringBuilder();
-        sb.append(decl.getName());
-        if (antlr) {
-            sb.append("\n").append(indent).append(":");
-            if (!decl.rhs.isOr()) {
-                sb.append(indent);
-            }
-            sb.append(decl.rhs.accept(this, null));
-            sb.append("\n").append(indent).append(";");
-        } else {
-            sb.append(": ").append(decl.rhs.accept(this, null)).append(";");
-        }
-        return sb.toString();
-    }
-
     public String printToken(TokenDecl decl) {
         return decl.name + ": " + decl.rhs.accept(this, null) + ";";
     }

@@ -26,7 +26,6 @@ public class LexerGenerator {
     public int[] mode_arr;
     //final state -> action
     public String[] actions;
-    boolean hasActions = false;
     Lang target;
 
     public LexerGenerator(Tree tree, Lang target) {
@@ -111,7 +110,6 @@ public class LexerGenerator {
 
     private void actions() {
         actions = new String[dfa.lastState + 1];
-        hasActions = false;
         for (var token : tree.getTokens()) {
             if (!token.rhs.isSequence()) continue;
             var seq = token.rhs.asSequence();
@@ -120,8 +118,6 @@ public class LexerGenerator {
             for (var state : dfa.it()) {
                 if (state.decl != null && state.decl == token) {
                     actions[state.id] = last.action;
-                    //todo use this flag in template to reduce code size
-                    hasActions = true;
                     break;
                 }
             }

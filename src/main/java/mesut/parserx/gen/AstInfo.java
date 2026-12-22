@@ -1,15 +1,15 @@
 package mesut.parserx.gen;
 
-import mesut.parserx.gen.lldfa.Type;
+import mesut.parserx.gen.AstType;
 
 import java.util.Optional;
 
 public class AstInfo {
     public String varName;
     public String outerVar;
-    public Type nodeType;
+    public AstType nodeType;
     //class generated for an alternative of an Or
-    public Type altType;
+    public AstType altType;
     public boolean isFactor;//no assign
     public boolean isInLoop;
     public boolean isPrimary;

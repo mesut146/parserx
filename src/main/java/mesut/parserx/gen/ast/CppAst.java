@@ -2,7 +2,7 @@ package mesut.parserx.gen.ast;
 
 import mesut.parserx.gen.CodeWriter;
 import mesut.parserx.gen.Options;
-import mesut.parserx.gen.lldfa.Type;
+import mesut.parserx.gen.AstType;
 import mesut.parserx.nodes.*;
 import mesut.parserx.utils.CountingMap2;
 import mesut.parserx.utils.Utils;
@@ -107,7 +107,7 @@ public class CppAst {
             }
             astWriter.append("");
         }
-        Type type = new Type(options.astClass, decl.baseName());
+        AstType type = new AstType(options.astClass, decl.baseName());
         model(decl.rhs, type, "res", astWriter);
         astWriter.all(classes.get());
         //todo create parent
@@ -222,7 +222,7 @@ public class CppAst {
         }
     }
 
-    private void model(Node node, Type outerCls, String outerVar, CodeWriter parent) {
+    private void model(Node node, AstType outerCls, String outerVar, CodeWriter parent) {
         if (node.isSequence()) {
             for (Node ch : node.asSequence()) {
                 model(ch, outerCls, outerVar, parent);
@@ -263,7 +263,7 @@ public class CppAst {
                     num++;
                     continue;
                 }
-                Type clsName = new Type(outerCls, Utils.camel(outerCls.name) + num);
+                AstType clsName = new AstType(outerCls, Utils.camel(outerCls.name) + num);
                 String v = outerCls.name.toLowerCase() + num;
 
                 //in case of factorization pre-write some code

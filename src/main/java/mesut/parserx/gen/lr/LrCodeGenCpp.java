@@ -209,8 +209,8 @@ public class LrCodeGenCpp {
         data.add(gen.acc.stateId);
         data.add(1);
         for (var item : gen.acc.kernel) {
-            if (item.isReduce(gen.tree) && item.rule.ref.equals(gen.start.ref) && item.lookAhead.contains(ParserUtils.dollar)) {
-                data.add(idMap.getId(IdMap.EOF));
+            if (item.isReduce(gen.tree) && item.rule.ref.equals(gen.start.ref) && item.lookAhead.contains(ParserUtils.EOF)) {
+                data.add(idMap.getId(ParserUtils.EOF));
                 break;
             }
         }
@@ -394,7 +394,7 @@ public class LrCodeGenCpp {
         w.append("namespace Symbols {");
         for (int id = 0; id <= idMap.lastId; id++) {
             var name = idMap.getName(id);
-            if (name.name.equals("$") || name.name.equals(LrDFAGen.startName)) continue;
+            if (mesut.parserx.gen.ParserUtils.isEof(name) || name.name.equals(LrDFAGen.startName)) continue;
             w.append("constexpr int %s = %d;", id == 0 ? "EOF_" : name.name, id);
         }
         w.append("}");

@@ -3,7 +3,6 @@ package mesut.parserx.dfa;
 import mesut.parserx.nodes.*;
 import mesut.parserx.utils.Utils;
 
-import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
 

@@ -13,10 +13,6 @@ public class Epsilons extends BaseVisitor<Epsilons.Info, Void> {
         this.tree = tree;
     }
 
-    public static Node trim(Node node, Tree tree) {
-        return new Epsilons(tree).trim(node).noEps;
-    }
-
     public static Info trimInfo(Node node, Tree tree) {
         return new Epsilons(tree).trim(node);
     }

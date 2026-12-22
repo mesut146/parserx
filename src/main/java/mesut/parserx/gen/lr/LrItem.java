@@ -87,10 +87,6 @@ public class LrItem extends ItemBase {
         return res;
     }
 
-    public boolean isSameNoDot(LrItem other) {
-        return Objects.equals(rule, other.rule) && rule.which.equals(other.rule.which);
-    }
-
     @Override
     public boolean equals(Object other) {
         if (this == other) return true;

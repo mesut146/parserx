@@ -37,9 +37,6 @@ public class NFA {
         return NfaVisitor.make(str);
     }
 
-    public static NFA makeDFA(File path) {
-        return Tree.makeTree(path).makeNFA().dfa();
-    }
 
     public static NFA makeNFA(File path) {
         return Tree.makeTree(path).makeNFA();

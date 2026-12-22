@@ -36,7 +36,7 @@ public class LaFinder extends BaseVisitor<Void, Void> {
         if (done.containsKey(ref)) return done.get(ref);
         done.put(ref, finder.set);
         if (ref.equals(tree.start)) {
-            finder.set.add(ParserUtils.dollar);
+            finder.set.add(ParserUtils.EOF);
         }
         for (var decl : tree.rules) {
             //if (decl.ref.equals(ref)) continue;

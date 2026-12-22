@@ -50,15 +50,6 @@ public class Utils {
         return tree;
     }
 
-    public static Tree makeTokenLessTree(String grammar, boolean fromRegex) {
-        try {
-            Tree tree = AstVisitor.makeTree(grammar);
-            makeTokens(tree, fromRegex);
-            return tree;
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
-    }
 
     //make missing tokens
     public static void makeTokens(final Tree tree, final boolean fromRegex) {

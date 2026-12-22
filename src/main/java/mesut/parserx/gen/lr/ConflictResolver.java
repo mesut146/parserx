@@ -4,6 +4,7 @@ import mesut.parserx.gen.FirstSet;
 import mesut.parserx.gen.lldfa.ItemSet;
 import mesut.parserx.nodes.Name;
 import mesut.parserx.nodes.Tree;
+import mesut.parserx.utils.Debug;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -175,7 +176,7 @@ public class ConflictResolver {
                 removeItem(set, reduce);
             }
         }
-        if (LrDFAGen.debug) {
+        if (Debug.lr) {
             System.out.printf("assoc is used on %s sym=%s preferred=%s\nitem1=%s\nitem2=%s\n",
                     set.stateId, sym, left ? "reduce" : "shift", shift, reduce);
         }
@@ -219,7 +220,7 @@ public class ConflictResolver {
             prefer1 = 1;
         }
 
-        if (LrDFAGen.debug) {
+        if (Debug.lr) {
             System.out.printf("prec is used on %s sym=%s preferred item%d\nitem1=%s\nitem2=%s\n", set.stateId, sym, prefer1, shift, reduce);
         }
         this.isResolved = true;

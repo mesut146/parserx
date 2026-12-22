@@ -1,13 +1,10 @@
 import common.Env;
 import mesut.parserx.gen.ast.AstGen;
-import mesut.parserx.gen.lldfa.Normalizer;
+import mesut.parserx.gen.lldfa.GroupHoister;
 import mesut.parserx.gen.transform.*;
 import mesut.parserx.nodes.Name;
-import mesut.parserx.nodes.Or;
 import mesut.parserx.nodes.Tree;
 import org.junit.Test;
-import parser.Builder;
-import parser.LrTest;
 
 import java.io.IOException;
 
@@ -21,7 +18,7 @@ public class TransformTest {
     @Test
     public void ebnf() throws Exception {
         Tree tree = Env.tree("ebnf.g");
-        new Normalizer(tree).normalize();
+        new GroupHoister(tree).normalize();
         LrUtils.epsilon_ref(tree);
         LrUtils.plus(tree,true);
         EpsilonTrimmer.suffix="";
@@ -42,7 +39,6 @@ public class TransformTest {
 
     @Test
     public void trimEpsilon() throws Exception {
-        Or.newLine = false;
         Tree tree = Env.tree("eps.g");
         EpsilonTrimmer.trim(tree);
         tree.printRules();

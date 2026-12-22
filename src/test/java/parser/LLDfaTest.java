@@ -11,11 +11,9 @@ import org.junit.Assert;
 import org.junit.Ignore;
 import org.junit.Test;
 
-import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.stream.Collectors;
 
 public class LLDfaTest {
 
@@ -86,20 +84,20 @@ public class LLDfaTest {
     @Test
     public void ambiguity() throws IOException {
         var ambiguous = Env.tree("lldfa/ambiguous.g");
-        new Normalizer(ambiguous).normalize();
+        new GroupHoister(ambiguous).normalize();
         var builder = new LLDfaBuilder(ambiguous);
         builder.factor();
         Assert.assertFalse("ambiguous grammar must be reported", builder.conflicts.isEmpty());
 
         var greedy = Env.tree("lldfa/greedy.g");
-        new Normalizer(greedy).normalize();
+        new GroupHoister(greedy).normalize();
         var greedyBuilder = new LLDfaBuilder(greedy);
         greedyBuilder.factor();
         Assert.assertTrue("greedy loop must be reported",
                 greedyBuilder.conflicts.stream().anyMatch(c -> c.greedy));
 
         var clean = Env.tree("lldfa/simple.g");
-        new Normalizer(clean).normalize();
+        new GroupHoister(clean).normalize();
         var cleanBuilder = new LLDfaBuilder(clean);
         cleanBuilder.factor();
         Assert.assertTrue("clean grammar must have no conflicts: " + cleanBuilder.conflicts,
@@ -108,7 +106,7 @@ public class LLDfaTest {
         //strict mode fails instead of warning
         var strict = Env.tree("lldfa/ambiguous.g");
         strict.options.strict = true;
-        new Normalizer(strict).normalize();
+        new GroupHoister(strict).normalize();
         Assert.assertThrows(RuntimeException.class, () -> new LLDfaBuilder(strict).factor());
     }
 

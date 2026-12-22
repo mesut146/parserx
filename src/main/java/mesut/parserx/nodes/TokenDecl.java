@@ -49,9 +49,4 @@ public class TokenDecl {
         return sb.toString();
     }
 
-    public boolean isDefault() {
-        return modeBlock == null;
-    }
-
-
 }

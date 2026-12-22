@@ -53,38 +53,6 @@ public class EpsilonTrimmer extends Transformer {
     }
 
 
-    boolean hasEpsilon(Node node) {
-        var tr = new BaseVisitor<Void, Void>() {
-            boolean has = false;
-
-            @Override
-            public Void visitName(Name name, Void parent) {
-                if (emptyRules.contains(new Name(trimSuffix(name.name)))) {
-                    has = false;
-                    return null;
-                }
-                has = FirstSet.canBeEmpty(name, tree);
-                return null;
-            }
-
-            @Override
-            public Void visitEpsilon(Epsilon node, Void parent) {
-                has = true;
-                return null;
-            }
-
-            @Override
-            public Void visitRegex(Regex regex, Void parent) {
-                if (regex.isOptional() || regex.isStar()) {
-                    has = true;
-                    return null;
-                }
-                return regex.node.accept(this, null);
-            }
-        };
-        node.accept(tr, null);
-        return tr.has;
-    }
 
     @Override
     public Node visitGroup(Group node, Void arg) {

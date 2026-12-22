@@ -3,7 +3,6 @@ package mesut.parserx.gen.lr;
 import mesut.parserx.gen.ParserUtils;
 import mesut.parserx.nodes.BaseVisitor;
 import mesut.parserx.nodes.Name;
-import mesut.parserx.nodes.TokenDecl;
 import mesut.parserx.nodes.Tree;
 
 import java.io.PrintWriter;
@@ -41,7 +40,7 @@ public class DotWriter {
                     .filter(decl->used.contains(decl.ref()))
                     .forEach(decl -> tokens.add(decl.ref())));
         });
-        tokens.add(ParserUtils.dollar);
+        tokens.add(ParserUtils.EOF);
 
         writer.println("digraph G{");
         writer.println("rankdir = TD");
@@ -109,7 +108,7 @@ public class DotWriter {
                     } else {
                         //lr1
                         if (item.lookAhead.contains(token)) {
-                            if (item.lookAhead.contains(ParserUtils.dollar) && name.equals(start)) {
+                            if (item.lookAhead.contains(ParserUtils.EOF) && name.equals(start)) {
                                 writer.print("accept");
                             } else {
                                 writer.print("R");

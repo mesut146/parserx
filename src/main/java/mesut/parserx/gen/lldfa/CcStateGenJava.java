@@ -9,13 +9,8 @@ import mesut.parserx.utils.Utils;
 
 import java.io.File;
 import java.io.IOException;
-import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Set;
-import java.util.stream.Collectors;
 
-import static mesut.parserx.gen.ParserUtils.dollar;
 import static mesut.parserx.gen.lexer.LexerGenerator.makeOctal;
 
 public class CcStateGenJava {
@@ -27,6 +22,7 @@ public class CcStateGenJava {
     //rule name -> index
     HashMap<Name, Integer> indexMap = new HashMap<>();
     IdMap idMap;
+    LlTable table;
 
     public CcStateGenJava(Tree tree) {
         this.tree = tree;
@@ -41,6 +37,11 @@ public class CcStateGenJava {
         ParserUtils.genTokenType(tree);
         ParserGen.writeTS(options);
         idMap = LexerGenerator.gen(tree, Lang.JAVA).idMap;
+        table = LlTable.build(tree, builder, idMap);
+        int ruleIndex = 0;
+        for (var rule : builder.rules.keySet()) {
+            indexMap.put(rule, ruleIndex++);
+        }
 
         header();
         writeUnpack();
@@ -57,7 +58,7 @@ public class CcStateGenJava {
             for (int i = 1; i <= rhs.size(); i++) {
                 var ch = rhs.get(i - 1);
                 w.append("case %d:{", i);
-                var n = new NormalWriter(w, tree);
+                var n = new RecursiveDescentWriter(w, tree);
                 n.curRule = decl;
                 n.writeAlt(ch);
                 w.append("break;");
@@ -144,157 +145,7 @@ public class CcStateGenJava {
     }
 
     String getPacked() {
-        var sb = new StringBuilder();
-        sb.append("\"");
-        sb.append(makeOctal(builder.rules.size()));
-        //token count
-        sb.append(makeOctal(idMap.lastTokenId + 1));
-
-        int index = 0;
-        for (var e : builder.rules.entrySet()) {
-            indexMap.put(e.getKey(), index);
-            //shrink state ids to have less space
-            //old id -> new id
-            var stateIdMap = new HashMap<Integer, Integer>();
-            int id = 0;
-            for (var state : e.getValue()) {
-                stateIdMap.put(state.stateId, ++id);
-            }
-
-            sb.append(makeOctal(id));//max state
-
-            var sorted = e.getValue().stream()
-                    .sorted(Comparator.comparingInt(s -> stateIdMap.get(s.stateId)))
-                    .collect(Collectors.toList());
-
-            for (var state : sorted) {
-                sb.append(makeOctal(getTrCount(state)));
-                for (var tr : state.transitions) {
-                    Set<Name> firstSet;
-                    if (!tr.symbol.asName().isToken) {
-                        //throw new RuntimeException("internal error; non-token transition");
-                        firstSet = FirstSet.tokens(tr.symbol, tree);
-                    } else {
-                        firstSet = new HashSet<>();
-                        firstSet.add(tr.symbol.asName());
-                    }
-                    for (var token : firstSet) {
-                        var tokenId = idMap.getId(token);
-                        sb.append(makeOctal(tokenId));
-                        //acc with EOF to ?
-                        var targetSet = tr.target;
-                        int target = stateIdMap.get(targetSet.stateId);
-                        //int alt = builder.findWhich(targetSet, e.getKey());
-                        int alt = targetSet.which.orElse(0);
-                        sb.append(makeOctal(alt | (target << 6)));
-                    }
-                }
-            }
-            index++;
-        }
-        sb.append("\"");
-        return sb.toString();
+        return table.javaPacked(LexerGenerator::makeOctal);
     }
-
-    int getTrCount(ItemSet set) {
-        var cnt = 0;
-        for (var tr : set.transitions) {
-            if (tr.symbol.asName().isToken) {
-                cnt++;
-            } else {
-                var firstSet = FirstSet.tokens(tr.symbol, tree);
-                cnt += firstSet.size();
-            }
-        }
-        return cnt;
-    }
-
-    String genTrans() {
-        int index = 0;
-        var sb = new StringBuilder();
-        sb.append("{");
-        boolean firstRule = true;
-        boolean firstState;
-        boolean firstLa;
-        for (var e : builder.rules.entrySet()) {
-            if (!firstRule) {
-                sb.append(",");
-            }
-            firstRule = false;
-            sb.append("\n");
-            sb.append("{");//rule index
-            indexMap.put(e.getKey(), index);
-            //shrink state ids to have less space
-            //old id -> new id
-            var stateIdMap = new HashMap<Integer, Integer>();
-            int id = -1;
-            for (var state : e.getValue()) {
-                stateIdMap.put(state.stateId, ++id);
-            }
-            firstState = true;
-            var sorted = e.getValue().stream().sorted(Comparator.comparingInt(s -> stateIdMap.get(s.stateId)));
-            for (var state : sorted.collect(Collectors.toList())) {
-                sb.append("\n");
-                if (!firstState) {
-                    sb.append(",");
-                }
-                firstState = false;
-                sb.append("{");//state
-                //la row
-                firstLa = true;
-                int col = 0;
-                for (int tok = 0; tok <= idMap.lastTokenId; tok++) {
-                    ItemSet targetSet = null;
-                    for (var tr : state.transitions) {
-                        if (idMap.getId(tr.symbol.asName()) == tok) {
-                            targetSet = tr.target;
-                            break;
-                        }
-                    }
-                    if (!firstLa) {
-                        sb.append(",");
-                    }
-                    firstLa = false;
-                    //acc with EOF to ?
-                    if (targetSet != null) {
-                        int target = stateIdMap.get(targetSet.stateId);
-                        //int alt = builder.findWhich(targetSet, e.getKey());
-                        int alt = targetSet.which.get();
-                        sb.append(alt | (target << 6));
-                    } else {
-                        //exit?
-                        if (isExit(state, idMap.getName(tok))) {
-                            sb.append("-2");
-                        } else {
-                            sb.append("-1");
-                        }
-                    }
-                    col++;
-                    if (col == 200) {
-                        sb.append("\n");
-                        col = 0;
-                    }
-                }
-                sb.append("}");
-            }
-            sb.append("}");
-            index++;
-        }
-        sb.append("}");
-        return sb.toString();
-    }
-
-    boolean isExit(ItemSet set, Name la) {
-        if (la.equals(IdMap.EOF)) {
-            la = dollar;
-        }
-        for (var item : set.all) {
-            if (item.isFinalReduce(tree) && item.lookAhead.contains(la)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
 
 }

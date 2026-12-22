@@ -3,12 +3,13 @@ package mesut.parserx.gen.lr;
 import mesut.parserx.gen.ItemSetBase;
 import mesut.parserx.gen.ParserUtils;
 import mesut.parserx.gen.lldfa.ItemSet;
-import mesut.parserx.gen.lldfa.Normalizer;
+import mesut.parserx.gen.lldfa.GroupHoister;
 import mesut.parserx.gen.transform.LrUtils;
 import mesut.parserx.nodes.Name;
 import mesut.parserx.nodes.RuleDecl;
 import mesut.parserx.nodes.Sequence;
 import mesut.parserx.nodes.Tree;
+import mesut.parserx.utils.Debug;
 import mesut.parserx.utils.Utils;
 
 import java.io.File;
@@ -19,7 +20,6 @@ import java.util.*;
 
 //lr table generator
 public class LrDFAGen {
-    public static boolean debug = false;
     public static String startName = "%start";
     public Tree tree;
     public RuleDecl start;
@@ -62,7 +62,7 @@ public class LrDFAGen {
 
     void prepare() {
         tree.prepare();
-        new Normalizer(tree).normalize();
+        new GroupHoister(tree).normalize();
         LrUtils.epsilon_ref(tree);
         //LrUtils.epsilon_duplicate(tree);
         LrUtils.plus(tree, true);
@@ -71,7 +71,7 @@ public class LrDFAGen {
         treeInfo = TreeInfo.make(tree);
 
         first = new LrItem(start, 0, treeInfo.nextItemId());
-        first.lookAhead.add(ParserUtils.dollar);
+        first.lookAhead.add(ParserUtils.EOF);
         first.first = true;
     }
 
@@ -82,7 +82,7 @@ public class LrDFAGen {
 
     public void writeGrammar(File file) {
         try {
-            RuleDecl.printIndex = true;
+            Debug.printRuleIndex = true;
             Utils.write(tree.toString(), file);
         } catch (IOException e) {
             e.printStackTrace();
@@ -131,7 +131,7 @@ public class LrDFAGen {
 
         while (!queue.isEmpty()) {
             var curSet = queue.poll();
-            if (debug) System.out.println("set=" + curSet.stateId);
+            if (Debug.lr) System.out.println("set=" + curSet.stateId);
             curSet.closure();
             Map<Name, List<LrItem>> map = new HashMap<>();
             for (var item : curSet.all) {
@@ -236,7 +236,7 @@ public class LrDFAGen {
     }
 
     void doMerge(LrItem item, LrItemSet set) {
-        if (debug) System.out.println("lalr merged " + set.stateId);
+        if (Debug.lr) System.out.println("lalr merged " + set.stateId);
         for (LrItem old : set.all) {
             if (old.isSame(item) && !old.equals(item)) {
                 //if my la is subset of old one don't do anything

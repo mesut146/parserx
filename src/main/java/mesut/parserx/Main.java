@@ -18,7 +18,6 @@ import mesut.parserx.utils.Utils;
 
 import java.io.*;
 import java.net.URL;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
@@ -43,15 +42,94 @@ public class Main {
             "-nfa2dfa [-optimize]              nfa to dfa\n" +
             "-regex                            nfa to regex\n" +
             "-lexer [-test] [-dump] [-out <path>] [-package <pkg>] [-lexerClass <cls>] [-lexerFunc <func>] [-tokenClass <cls>] generates just lexer\n" +
-            "-lldfa [-test] [-out <path>] [-package <pkg>] [-parserClass <cls>] [-astClass <cls>] [..lexer options] generates LL(1) recursive descent parser\n" +
-            "-lalr1 [-out <path>] [-package <pkg>] [-parserClass <cls>] [-astClass <cls>] [..lexer options] generates lalr(1) parser" +
-            "-ielr [-out <path>] [-package <pkg>] [-parserClass <cls>] [-astClass <cls>] [..lexer options] generates ielr(1) parser" +
-            "-lr1 [-out <path>] [-package <pkg>] [-parserClass <cls>] [-astClass <cls>] [..lexer options] generates lr(1) parser" +
+            "-lldfa [-test] [-out <path>] [-package <pkg>] [-parserClass <cls>] [-astClass <cls>] [-strict] [..lexer options] generates LL(1) recursive descent parser\n" +
+            "-lalr1 [-out <path>] [-package <pkg>] [-parserClass <cls>] [-astClass <cls>] [..lexer options] generates lalr(1) parser\n" +
+            "-ielr [-out <path>] [-package <pkg>] [-parserClass <cls>] [-astClass <cls>] [..lexer options] generates ielr(1) parser\n" +
+            "-lr1 [-out <path>] [-package <pkg>] [-parserClass <cls>] [-astClass <cls>] [..lexer options] generates lr(1) parser\n" +
             "\ninput is given by '-in <path>' or as last argument" +
-            "\noutput language is given by '-lang [java,cpp]'";
+            "\noutput language is given by '-lang [java,cpp]'" +
+            "\nnamespace for c++ output is given by '-namespace <ns>'";
 
     static void printUsage() {
         System.err.println(usageStr);
+    }
+
+    //parsed command line options shared by all commands
+    static class CliOptions {
+        File input;
+        File output;
+        String pkg;
+        String namespace;
+        String lexerClass;
+        String lexerFunc;
+        String tokenClass;
+        String parserClass;
+        String astClass;
+        Lang lang = Lang.JAVA;
+        boolean hasDot;
+        boolean isTest;
+        boolean dump;
+        boolean optimize;
+        boolean strict;
+
+        void apply(Tree tree, File defaultOutDir) {
+            tree.options.outDir = output == null ? defaultOutDir.getAbsolutePath() : output.getAbsolutePath();
+            if (pkg != null) tree.options.packageName = pkg;
+            if (namespace != null) tree.options.namespace = namespace;
+            if (lexerClass != null) tree.options.lexerClass = lexerClass;
+            if (lexerFunc != null) tree.options.lexerFunction = lexerFunc;
+            if (tokenClass != null) tree.options.tokenClass = tokenClass;
+            if (parserClass != null) tree.options.parserClass = parserClass;
+            if (astClass != null) tree.options.astClass = astClass;
+            tree.options.strict = strict;
+        }
+    }
+
+    static CliOptions parseOptions(String[] args) {
+        var opts = new CliOptions();
+        for (int i = 1; i < args.length; i++) {
+            String s = args[i];
+            if (valueOptions.contains(s) && i + 1 >= args.length) {
+                throw new IllegalArgumentException("missing value for option '" + s + "'");
+            }
+            if (s.equals("-input") || s.equals("-in")) {
+                opts.input = new File(args[++i]);
+            } else if (s.equals("-output") || s.equals("-out")) {
+                opts.output = new File(args[++i]);
+            } else if (s.equals("-test")) {
+                opts.isTest = true;
+            } else if (s.equals("-dot")) {
+                opts.hasDot = true;
+            } else if (s.equals("-dump")) {
+                opts.dump = true;
+            } else if (s.equals("-package") || s.equals("-pkg")) {
+                opts.pkg = args[++i];
+            } else if (s.equals("-namespace")) {
+                opts.namespace = args[++i];
+            } else if (s.equals("-lexerClass")) {
+                opts.lexerClass = args[++i];
+            } else if (s.equals("-lexerFunc")) {
+                opts.lexerFunc = args[++i];
+            } else if (s.equals("-tokenClass")) {
+                opts.tokenClass = args[++i];
+            } else if (s.equals("-parserClass")) {
+                opts.parserClass = args[++i];
+            } else if (s.equals("-astClass")) {
+                opts.astClass = args[++i];
+            } else if (s.equals("-lang")) {
+                opts.lang = Lang.from(args[++i]);
+            } else if (s.equals("-optimize")) {
+                opts.optimize = true;
+            } else if (s.equals("-strict")) {
+                opts.strict = true;
+            } else if (i == args.length - 1) {
+                //last arg might be input
+                if (opts.input == null) {
+                    opts.input = new File(s);
+                }
+            }
+        }
+        return opts;
     }
 
     public static void main(String[] args) {
@@ -65,75 +143,20 @@ public class Main {
             printUsage();
             return;
         }
-        File input = null;
-        File output = null;
-        String pkg = null;
-        String namespace = null;
-        String lexerClass = null;
-        String lexerFunc = null;
-        String tokenClass = null;
-        String parserClass = null;
-        String astClass = null;
-        Lang lang = Lang.JAVA;
-        boolean hasDot = false;
-        boolean isTest = false;
-        boolean dump = false;
-        boolean optimize = false;
-        boolean strict = false;
-        for (int i = 1; i < args.length; i++) {
-            String s = args[i];
-            if (valueOptions.contains(s) && i + 1 >= args.length) {
-                System.err.println("missing value for option '" + s + "'");
-                printUsage();
-                return;
-            }
-            if (s.equals("-input") || s.equals("-in")) {
-                input = new File(args[i + 1]);
-                i++;
-            } else if (s.equals("-output") || s.equals("-out")) {
-                output = new File(args[i + 1]);
-                i++;
-            } else if (s.equals("-test")) {
-                isTest = true;
-            } else if (s.equals("-dot")) {
-                hasDot = true;
-            } else if (s.equals("-dump")) {
-                dump = true;
-            } else if (s.equals("-package") || s.equals("-pkg")) {
-                pkg = args[i + 1];
-                i++;
-            } else if (s.equals("-namespace")) {
-                namespace = args[i + 1];
-                i++;
-            } else if (s.equals("-lexerClass")) {
-                lexerClass = args[i + 1];
-                i++;
-            } else if (s.equals("-lexerFunc")) {
-                lexerFunc = args[i + 1];
-                i++;
-            } else if (s.equals("-tokenClass")) {
-                tokenClass = args[i + 1];
-                i++;
-            } else if (s.equals("-parserClass")) {
-                parserClass = args[i + 1];
-                i++;
-            } else if (s.equals("-astClass")) {
-                astClass = args[i + 1];
-                i++;
-            } else if (s.equals("-lang")) {
-                lang = Lang.from(args[i + 1]);
-                i++;
-            } else if (s.equals("-optimize")) {
-                optimize = true;
-            } else if (s.equals("-strict")) {
-                strict = true;
-            } else if (i == args.length - 1) {
-                //last arg might be input
-                if (input == null) {
-                    input = new File(s);
-                }
-            }
+        CliOptions opts;
+        try {
+            opts = parseOptions(args);
+        } catch (IllegalArgumentException e) {
+            System.err.println(e.getMessage());
+            printUsage();
+            return;
         }
+        var input = opts.input;
+        var output = opts.output;
+        var hasDot = opts.hasDot;
+        var isTest = opts.isTest;
+        var optimize = opts.optimize;
+        var lang = opts.lang;
         if (input == null) {
             System.err.println("provide an input file \ncmd is " + NodeList.join(Arrays.asList(args), " "));
             return;
@@ -196,13 +219,20 @@ public class Main {
                     logwrite(output);
                     break;
                 }
+                case "-optimize": {
+                    //minimize dfa in fsm format
+                    NFA dfa = NFA.read(input);
+                    dfa = Minimization.optimize(dfa);
+                    if (output == null) {
+                        output = new File(input.getParent(), Utils.noext(input.getName(), ".dfa"));
+                    }
+                    dfa.dump(new PrintWriter(new FileWriter(output)));
+                    logwrite(output);
+                    break;
+                }
                 case "-regex": {
                     //nfa2regex
                     NFA nfa = NFA.read(input);
-//                if (!Validator.isDFA(nfa)) {
-//                    System.out.println("input is nfa converting to dfa first");
-//                    nfa = nfa.dfa();
-//                }
                     Node node = RegexBuilder.from(nfa);
                     if (output == null) {
                         System.out.println(node);
@@ -237,31 +267,12 @@ public class Main {
                 }
                 case "-lexer": {
                     Tree tree = Tree.makeTree(input);
-                    if (output == null) {
-                        tree.options.outDir = input.getAbsoluteFile().getParent();
-                    } else {
-                        tree.options.outDir = output.getAbsolutePath();
-                    }
-                    if (pkg != null) {
-                        tree.options.packageName = pkg;
-                    }
-                    if (namespace != null) {
-                        tree.options.namespace = namespace;
-                    }
-                    if (lexerClass != null) {
-                        tree.options.lexerClass = lexerClass;
-                    }
-                    if (lexerFunc != null) {
-                        tree.options.lexerFunction = lexerFunc;
-                    }
-                    if (tokenClass != null) {
-                        tree.options.tokenClass = tokenClass;
-                    }
+                    opts.apply(tree, input.getAbsoluteFile().getParentFile());
                     var generator = LexerGenerator.gen(tree, lang);
                     if (hasDot) {
                         generator.dfa.dot(Utils.noext(tree, ".dot"));
                     }
-                    if (dump) {
+                    if (opts.dump) {
                         generator.dfa.dump(new FileWriter(Utils.noext(tree, ".dfa")));
                     }
                     if (isTest) {
@@ -277,33 +288,7 @@ public class Main {
                 }
                 case "-lldfa": {
                     var tree = Tree.makeTree(input);
-                    if (output == null) {
-                        tree.options.outDir = input.getAbsoluteFile().getParent();
-                    } else {
-                        tree.options.outDir = output.getAbsolutePath();
-                    }
-                    if (pkg != null) {
-                        tree.options.packageName = pkg;
-                    }
-                    if (namespace != null) {
-                        tree.options.namespace = namespace;
-                    }
-                    if (lexerClass != null) {
-                        tree.options.lexerClass = lexerClass;
-                    }
-                    if (lexerFunc != null) {
-                        tree.options.lexerFunction = lexerFunc;
-                    }
-                    if (tokenClass != null) {
-                        tree.options.tokenClass = tokenClass;
-                    }
-                    if (parserClass != null) {
-                        tree.options.parserClass = parserClass;
-                    }
-                    if (astClass != null) {
-                        tree.options.astClass = astClass;
-                    }
-                    tree.options.strict = strict;
+                    opts.apply(tree, input.getAbsoluteFile().getParentFile());
                     ParserGen.genCC(tree, lang);
                     if (isTest) {
                         if (lang == Lang.JAVA) {
@@ -320,32 +305,7 @@ public class Main {
                 case "-ielr":
                 case "-lr1": {
                     Tree tree = Tree.makeTree(input);
-                    if (output == null) {
-                        tree.options.outDir = input.getParent();
-                    } else {
-                        tree.options.outDir = output.getAbsolutePath();
-                    }
-                    if (pkg != null) {
-                        tree.options.packageName = pkg;
-                    }
-                    if (namespace != null) {
-                        tree.options.namespace = namespace;
-                    }
-                    if (lexerClass != null) {
-                        tree.options.lexerClass = lexerClass;
-                    }
-                    if (lexerFunc != null) {
-                        tree.options.lexerFunction = lexerFunc;
-                    }
-                    if (tokenClass != null) {
-                        tree.options.tokenClass = tokenClass;
-                    }
-                    if (parserClass != null) {
-                        tree.options.parserClass = parserClass;
-                    }
-                    if (astClass != null) {
-                        tree.options.astClass = astClass;
-                    }
+                    opts.apply(tree, input.getAbsoluteFile().getParentFile());
                     LrType type;
                     if (cmd.equals("-lr1")) {
                         type = LrType.LR1;
@@ -376,12 +336,6 @@ public class Main {
         System.out.println("writing " + file);
     }
 
-    public static URL getResStream(String name) throws IOException {
-        if (!name.startsWith("/")) {
-            name = "/" + name;
-        }
-        return Main.class.getResource(name);
-    }
 
     public static File getResFile(String name) throws IOException {
         if (!name.startsWith("/")) {

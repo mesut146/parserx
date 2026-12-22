@@ -2,6 +2,7 @@ package mesut.parserx.gen.lr;
 
 import mesut.parserx.gen.CodeWriter;
 import mesut.parserx.gen.Options;
+import mesut.parserx.gen.ParserUtils;
 import mesut.parserx.nodes.Name;
 import mesut.parserx.nodes.Tree;
 import mesut.parserx.utils.Utils;
@@ -16,7 +17,6 @@ import java.util.stream.Collectors;
 
 //common for lexer and parser
 public class IdMap {
-    public static Name EOF = new Name("EOF", true);
     public static String className = "Symbols";
     public HashMap<Name, Integer> map = new HashMap<>();
     public HashMap<Integer, Name> id_to_name = new HashMap<>();
@@ -24,8 +24,8 @@ public class IdMap {
     public int lastTokenId;
 
     public int getId(Name name) {
-        if (name.isToken && name.name.equals("$")) {
-            return map.get(EOF);
+        if (ParserUtils.isEof(name)) {
+            return map.get(ParserUtils.EOF);
         }
         return map.get(name);
     }
@@ -36,7 +36,7 @@ public class IdMap {
 
     //symbol ids
     public void genSymbolIds(Tree tree) {
-        map.put(EOF, 0);
+        map.put(ParserUtils.EOF, 0);
         lastId = 0;
         Set<String> done = new HashSet<>();
         for (var decl : tree.getTokens()) {
@@ -72,7 +72,7 @@ public class IdMap {
                 .sorted(Map.Entry.comparingByValue())
                 .collect(Collectors.toList());
         for (var entry : tokens) {
-            if (entry.getKey().name.equals("$")) continue;
+            if (ParserUtils.isEof(entry.getKey())) continue;
             writer.append(field(entry.getKey().name, entry.getValue()));
 
         }

@@ -2,9 +2,9 @@ package parser;
 
 import common.Env;
 import mesut.parserx.gen.Lang;
-import mesut.parserx.gen.ast.JavaAst;
 import mesut.parserx.gen.lldfa.ParserGen;
 import mesut.parserx.nodes.Tree;
+import mesut.parserx.utils.Debug;
 import mesut.parserx.utils.Utils;
 import org.junit.Assert;
 
@@ -24,7 +24,7 @@ public class DescTester {
         var outDir = Env.dotDir().getAbsolutePath();
         var tree = builder.tree;
         tree.options.outDir = outDir;
-        JavaAst.printTokenQuote = true;
+        Debug.printTokenQuote = true;
         ParserGen.genCC(tree, Lang.JAVA);
 
         File classDir = new File(outDir, "out");

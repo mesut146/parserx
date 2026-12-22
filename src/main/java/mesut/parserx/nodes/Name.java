@@ -1,12 +1,13 @@
 package mesut.parserx.nodes;
 
 import java.util.ArrayList;
+import mesut.parserx.utils.Debug;
+
 import java.util.Objects;
 
 //rule or token symbol
 public class Name extends Node implements Comparable<Name> {
 
-    public static boolean debug = false;
     public String name;
     public boolean isToken;
     public ArrayList<Parameter> args2 = new ArrayList<>();
@@ -37,18 +38,10 @@ public class Name extends Node implements Comparable<Name> {
         if (action != null) {
             sb.append(" @").append(action);
         }
-        if (debug && astInfo.which.isPresent()) {
+        if (Debug.printNameWhich && astInfo.which.isPresent()) {
             sb.append(" #").append(astInfo.which.get());
         }
         return sb.toString();
-    }
-
-    public String debug() {
-        boolean d = debug;
-        debug = true;
-        String res = toString();
-        debug = d;
-        return res;
     }
 
     @Override

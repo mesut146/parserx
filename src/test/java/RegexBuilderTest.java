@@ -1,21 +1,12 @@
 import common.Env;
-import lexer.RealTest;
-import mesut.parserx.dfa.Minimization;
 import mesut.parserx.dfa.NFA;
-import mesut.parserx.dfa.NFABuilder;
-import mesut.parserx.dfa.Validator;
 import mesut.parserx.nodes.*;
 import mesut.parserx.regex.RegexBuilder;
-import mesut.parserx.regex.RegexOptimizer;
 import mesut.parserx.regex.RegexPrinter;
 import mesut.parserx.regex.parser.RegexVisitor;
 import org.junit.Assert;
-import org.junit.Ignore;
 import org.junit.Test;
-import parser.DescTester;
 
-import java.io.File;
-import java.io.FileWriter;
 import java.io.IOException;
 
 public class RegexBuilderTest {

@@ -1,34 +1,27 @@
 package mesut.parserx.gen.lldfa;
 
 import mesut.parserx.gen.CodeWriter;
+import mesut.parserx.gen.ParserUtils;
 import mesut.parserx.gen.FirstSet;
 import mesut.parserx.nodes.*;
 
 import java.util.Set;
 
 //writes c++ code for a grammar node
-public class NormalWriterCpp extends BaseVisitor<Void, Void> {
+public class RecursiveDescentWriterCpp extends BaseVisitor<Void, Void> {
     CodeWriter w;
     Tree tree;
     int index = 0;
     Node prev;
     RuleDecl curRule;
 
-    public NormalWriterCpp(CodeWriter w, Tree tree) {
+    public RecursiveDescentWriterCpp(CodeWriter w, Tree tree) {
         this.w = w;
         this.tree = tree;
     }
 
     String loopExpr(Set<Name> set) {
-        var sb = new StringBuilder();
-        for (var it = set.iterator(); it.hasNext(); ) {
-            var tok = it.next();
-            sb.append(String.format("ts.la->type == Tokens::%s", tok.name.equals("$") ? "EOF_" : tok.name));
-            if (it.hasNext()) {
-                sb.append(" || ");
-            }
-        }
-        return sb.toString();
+        return ParserUtils.cppLoopExpr(set);
     }
 
     //alternative that consumes nothing

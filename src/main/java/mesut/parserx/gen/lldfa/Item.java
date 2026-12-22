@@ -3,19 +3,17 @@ package mesut.parserx.gen.lldfa;
 import mesut.parserx.gen.FirstSet;
 import mesut.parserx.gen.ItemBase;
 import mesut.parserx.nodes.*;
+import mesut.parserx.utils.Debug;
 
 import java.util.*;
 
 public class Item extends ItemBase {
-    public static boolean printLa = false;
     public Set<Name> lookAhead = new TreeSet<>();
     public Set<Integer> ids = new TreeSet<>();
     public Set<ItemSet> gotoSet = new HashSet<>();
     public boolean[] closured;
     public List<Item> parents = new ArrayList<>();//the ones created us
     public Set<Item> prev = new LinkedHashSet<>();//prev item
-    public List<Item> reduceParent = new ArrayList<>();
-    public ItemSet itemSet;
     public HashSet<Item> firstParents = new HashSet<>();
 
     public Item(RuleDecl rule, int dotPos, int id) {
@@ -32,10 +30,6 @@ public class Item extends ItemBase {
         this.prev.add(item);
         this.first = item.first;
         this.firstParents = item.firstParents;
-    }
-
-    public boolean isAlt() {
-        return rule.which.isPresent();
     }
 
     //dot end or rest is empty
@@ -70,7 +64,7 @@ public class Item extends ItemBase {
         if (rhs.size() == dotPos) {
             sb.append(".");
         }
-        if (!lookAhead.isEmpty() && printLa) {
+        if (!lookAhead.isEmpty() && Debug.printLookahead) {
             sb.append(" , ");
             sb.append(NodeList.join(new ArrayList<>(lookAhead), "/"));
         }

@@ -1,5 +1,6 @@
 package mesut.parserx.gen.lldfa;
 
+import mesut.parserx.gen.AstType;
 import mesut.parserx.gen.FirstSet;
 import mesut.parserx.nodes.*;
 import mesut.parserx.utils.CountingMap;
@@ -158,7 +159,7 @@ public class RecursionHandler {
         }
     }
 
-    Type getType(Name name) {
+    AstType getType(Name name) {
         return tree.getRule(name).retType;
     }
 

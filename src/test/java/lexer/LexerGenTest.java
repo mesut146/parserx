@@ -11,12 +11,10 @@ import mesut.parserx.nodes.Tree;
 import mesut.parserx.utils.UnicodeUtils;
 import mesut.parserx.utils.Utils;
 import org.junit.Assert;
-import org.junit.Ignore;
 import org.junit.Test;
 import parser.Builder;
 
 import java.io.File;
-import java.io.FileWriter;
 import java.io.IOException;
 
 public class LexerGenTest {

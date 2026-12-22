@@ -1,6 +1,6 @@
 package mesut.parserx.parser;
 
-import mesut.parserx.gen.lldfa.Type;
+import mesut.parserx.gen.AstType;
 import mesut.parserx.nodes.*;
 import mesut.parserx.utils.UnicodeUtils;
 
@@ -230,7 +230,7 @@ public class AstVisitor {
             var res = new Name(s.substring(0, s.length() - 1));
             res.args2.add(new Parameter(node.call.call.IDENT.value));
             for (var arg : node.call.call.g1) {
-                res.args2.add(new Parameter((Type) null, arg.IDENT.value));
+                res.args2.add(new Parameter((AstType) null, arg.IDENT.value));
             }
             return res;
         } else {

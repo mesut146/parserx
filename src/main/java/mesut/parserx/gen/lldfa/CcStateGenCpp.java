@@ -9,7 +9,6 @@ import mesut.parserx.utils.Utils;
 import java.io.File;
 import java.io.IOException;
 import java.util.*;
-import java.util.stream.Collectors;
 
 //c++ recursive descent parser generator
 public class CcStateGenCpp {
@@ -22,6 +21,7 @@ public class CcStateGenCpp {
     //rule name -> index
     HashMap<Name, Integer> indexMap = new HashMap<>();
     IdMap idMap;
+    LlTable table;
     String parserClass;
 
     public CcStateGenCpp(Tree tree) {
@@ -40,6 +40,7 @@ public class CcStateGenCpp {
             indexMap.put(rule, index++);
         }
         idMap = LexerGenerator.gen(tree, Lang.CPP).idMap;
+        table = LlTable.build(tree, builder, idMap);
 
         writeTokens();
         writeTokenStream();
@@ -141,42 +142,7 @@ public class CcStateGenCpp {
     }
 
     void writeTable() {
-        var data = new ArrayList<Integer>();
-        data.add(builder.rules.size());
-        //token count
-        data.add(idMap.lastTokenId + 1);
-        for (var entry : builder.rules.entrySet()) {
-            //shrink state ids to have less space
-            var stateIdMap = new HashMap<Integer, Integer>();
-            int id = 0;
-            for (var state : entry.getValue()) {
-                stateIdMap.put(state.stateId, ++id);
-            }
-            data.add(id);//max state
-
-            var sorted = entry.getValue().stream()
-                    .sorted(Comparator.comparingInt(s -> stateIdMap.get(s.stateId)))
-                    .collect(Collectors.toList());
-
-            for (var state : sorted) {
-                data.add(getTrCount(state));
-                for (var tr : state.transitions) {
-                    Set<Name> firstSet;
-                    if (!tr.symbol.asName().isToken) {
-                        firstSet = FirstSet.tokens(tr.symbol, tree);
-                    } else {
-                        firstSet = new HashSet<>();
-                        firstSet.add(tr.symbol.asName());
-                    }
-                    for (var token : firstSet) {
-                        data.add(idMap.getId(token));
-                        int target = stateIdMap.get(tr.target.stateId);
-                        int alt = tr.target.which.orElse(0);
-                        data.add(alt | (target << 6));
-                    }
-                }
-            }
-        }
+        var data = table.cppData();
 
         cpp.append("#include \"%s.h\"", parserClass);
         cpp.append("#include <stdexcept>");
@@ -224,18 +190,6 @@ public class CcStateGenCpp {
         return sb.toString();
     }
 
-    int getTrCount(ItemSet set) {
-        var cnt = 0;
-        for (var tr : set.transitions) {
-            if (tr.symbol.asName().isToken) {
-                cnt++;
-            } else {
-                cnt += FirstSet.tokens(tr.symbol, tree).size();
-            }
-        }
-        return cnt;
-    }
-
     void writeDecider() {
         cpp.append("int %s::decide(int ruleIndex) {", parserClass);
         cpp.append("auto& map = trans[ruleIndex];");
@@ -272,7 +226,7 @@ public class CcStateGenCpp {
             var rhs = decl.rhs.asOr();
             for (int i = 1; i <= rhs.size(); i++) {
                 cpp.append("case %d: {", i);
-                var n = new NormalWriterCpp(cpp, tree);
+                var n = new RecursiveDescentWriterCpp(cpp, tree);
                 n.curRule = decl;
                 n.writeAlt(rhs.get(i - 1));
                 cpp.append("break;");
@@ -280,7 +234,7 @@ public class CcStateGenCpp {
             }
             cpp.append("}");
         } else {
-            var n = new NormalWriterCpp(cpp, tree);
+            var n = new RecursiveDescentWriterCpp(cpp, tree);
             n.curRule = decl;
             decl.rhs.accept(n, null);
         }

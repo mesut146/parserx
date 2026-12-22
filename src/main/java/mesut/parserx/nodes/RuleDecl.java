@@ -1,8 +1,9 @@
 package mesut.parserx.nodes;
 
 import mesut.parserx.gen.lldfa.RecursionHandler;
-import mesut.parserx.gen.lldfa.Type;
+import mesut.parserx.gen.AstType;
 import mesut.parserx.gen.lr.TreeInfo;
+import mesut.parserx.utils.Debug;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -11,12 +12,11 @@ import java.util.Optional;
 
 public class RuleDecl {
 
-    public static boolean printIndex = false;
     public Name ref;
     public Node rhs;
     public int index;
     public Optional<Integer> which = Optional.empty();//no alt or alt number
-    public Type retType;//ast type;
+    public AstType retType;//ast type;
     public TreeInfo.TransformInfo transformInfo;
     public RecursionHandler.Info recInfo;
     public List<Parameter> parameterList = new ArrayList<>();
@@ -41,23 +41,15 @@ public class RuleDecl {
         return ref.name;
     }
 
-    public boolean isAlt() {
-        return which.isPresent();
-    }
-
     @Override
     public String toString() {
         String s = ref.name;
         if (!parameterList.isEmpty()) {
             s += "[" + NodeList.join(parameterList, ", ") + "]";
         }
-        if (false && rhs.isOr()) {
-            s += ":\n" + rhs.asOr().withNewline() + ";";
-        } else {
-            s += ": " + rhs + ";";
-        }
+        s += ": " + rhs + ";";
 
-        if (printIndex) {
+        if (Debug.printRuleIndex) {
             return "/*" + index + "*/ " + s;
         }
         return s;

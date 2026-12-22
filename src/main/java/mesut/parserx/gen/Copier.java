@@ -12,27 +12,6 @@ public class Copier extends Transformer {
         super(tree);
     }
 
-    public static Tree copyTree(Tree tree) {
-        var res = new Tree();
-        res.file = tree.file;
-        res.start = tree.start;
-        res.includes = tree.includes;
-        res.options = tree.options;
-        res.lexerMembers = tree.lexerMembers;
-        res.originalRules = tree.originalRules;
-        res.tokenBlocks = tree.tokenBlocks;
-        for (var decl : tree.rules) {
-            res.addRule(copyRule(decl));
-        }
-        return res;
-    }
-
-    public static RuleDecl copyRule(RuleDecl decl) {
-        var res = new RuleDecl(decl.ref.copy(), decl.rhs.copy());
-        res.parameterList = new ArrayList<>(decl.parameterList);
-        res.retType = decl.retType;
-        return res;
-    }
 
     Node withAst(Node res, Node info) {
         res.astInfo = info.astInfo.copy();
