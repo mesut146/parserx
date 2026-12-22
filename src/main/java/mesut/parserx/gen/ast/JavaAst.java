@@ -1,5 +1,6 @@
 package mesut.parserx.gen.ast;
 
+import mesut.parserx.gen.AstInfo;
 import mesut.parserx.gen.CodeWriter;
 import mesut.parserx.gen.Options;
 import mesut.parserx.nodes.*;
@@ -9,20 +10,25 @@ import mesut.parserx.utils.Utils;
 import java.io.File;
 import java.io.IOException;
 
-public class JavaAst extends BaseVisitor<Void, Void> {
+public class JavaAst extends AbstractAstEmitter {
     public Tree tree;
     CodeWriter w = new CodeWriter(true);
     Options options;
-    String curRule;
     Printer p;
 
     public JavaAst(Tree tree) {
+        super(tree);
         this.tree = tree;
         this.options = tree.options;
-        p = new Printer();
+        p = new Printer(w, options);
     }
 
     public void genAst() throws IOException {
+        emit();
+    }
+
+    @Override
+    protected void start() {
         if (options.packageName != null) {
             w.append("package %s;", options.packageName);
             w.append("");
@@ -33,199 +39,168 @@ public class JavaAst extends BaseVisitor<Void, Void> {
 
         w.append("public class %s{", options.astClass);
         printTokenHelper();
+    }
 
-        for (var decl : tree.rules) {
-            model(decl);
-        }
+    @Override
+    protected void end() {
         w.append("}");
-
-        Utils.write(w.get(), new File(options.outDir, options.astClass + ".java"));
+        try {
+            Utils.write(w.get(), new File(options.outDir, options.astClass + ".java"));
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
     }
 
     void printTokenHelper() {
         if (!Debug.printTokenQuote) return;
         w.append("");
         w.append("static void printToken(%s token, StringBuilder sb){", options.tokenClass);
-        //w.append("sb.append(\"'\").append(token.value.replace(\"'\",\"\\\\'\")).append(\"'\");");
         w.append("sb.append(\"'\").append(token.formatValue()).append(\"'\");");
         w.append("}");
         w.append("");
     }
 
-    void model(RuleDecl decl) {
-        curRule = decl.baseName();
+    @Override
+    protected void ruleStart(RuleDecl decl) {
         w.append("public static class %s{", decl.retType.name);
-        decl.rhs.accept(this, null);
+    }
 
-        //todo create parent
-        p.writePrinter(decl.rhs, false);
-        if (decl.rhs.isOr()) {
-            orInit(decl.rhs.asOr());
-        }
+    @Override
+    protected void ruleFieldsEnd(RuleDecl decl) {
+        p.writePrinter(curRule, decl.rhs, false);
+    }
+
+    @Override
+    protected void altStart(RuleDecl decl, Node alt) {
+        w.append("public static class %s{", alt.astInfo.altType.name);
+        //holder ref
+        w.append("%s holder;", curRule);
+    }
+
+    @Override
+    protected void altEnd(RuleDecl decl, Node alt) {
+        p.writePrinter(curRule, alt, true);
         w.append("}");
     }
 
     @Override
-    public Void visitName(Name name, Void arg) {
-        w.append("public %s %s;", name.astInfo.nodeType, name.astInfo.varName);
-        return null;
+    protected void ruleEnd(RuleDecl decl) {
+        w.append("}");
     }
 
     @Override
-    public Void visitFactored(Factored factored, Void arg) {
-        w.append("public %s %s;", factored.astInfo.nodeType, factored.astInfo.varName);
-        return null;
+    protected void field(AstInfo info) {
+        w.append("public %s %s;", info.nodeType, info.varName);
     }
 
     @Override
-    public Void visitRegex(Regex regex, Void arg) {
-        if (regex.isOptional()) {
-            regex.node.accept(this, arg);
-        } else {
-            Node ch = regex.node;
-            w.append("public List<%s> %s = new ArrayList<>();", ch.astInfo.nodeType, ch.astInfo.varName);
-        }
-        return null;
+    protected void listField(AstInfo info) {
+        w.append("public List<%s> %s = new ArrayList<>();", info.nodeType, info.varName);
     }
 
     @Override
-    public Void visitOr(Or or, Void arg) {
+    protected void whichField() {
         w.append("public int which;");
-        for (var ch : or) {
-            if (ch.isEpsilon()) continue;
-            w.append("%s %s;", ch.astInfo.altType.name, ch.astInfo.varName);
-        }
-        return null;
     }
 
-    void orInit(Or or) {
-        for (var ch : or) {
-            if (ch.isEpsilon()) continue;
-            w.append("public static class %s{", ch.astInfo.altType.name);
-            //holder ref
-            w.append("%s holder;", curRule);
-            ch.accept(this, null);
-            p.writePrinter(ch, true);
-            w.append("}");
-        }
+    @Override
+    protected void altField(AstInfo info) {
+        w.append("%s %s;", info.altType.name, info.varName);
     }
 
-    class Printer extends BaseVisitor<Void, Void> {
-        int cur = 0;
-        boolean nonEmpty = false;
+    class Printer extends AstPrinterBase {
+        Printer(CodeWriter w, Options options) {
+            super(w, options);
+        }
 
-        void writePrinter(Node rhs, boolean isAlt) {
+        @Override
+        protected void beginMethod(boolean isAlt, Node rhs) {
             w.append("public String toString(){");
             if (isAlt) {
                 w.append("StringBuilder sb = new StringBuilder();");
-                rhs.accept(this, null);
-                w.append("return sb.toString();");
             } else {
                 if (rhs.isOr()) {
-                    w.append("StringBuilder sb = new StringBuilder(\"%s#\" + which + \"{\");", JavaAst.this.curRule);
+                    w.append("StringBuilder sb = new StringBuilder(\"%s#\" + which + \"{\");", ruleName);
                 } else {
-                    w.append("StringBuilder sb = new StringBuilder(\"%s{\");", JavaAst.this.curRule);
+                    w.append("StringBuilder sb = new StringBuilder(\"%s{\");", ruleName);
                 }
-                rhs.accept(this, null);
+            }
+        }
+
+        @Override
+        protected void endMethod(boolean isAlt) {
+            if (isAlt) {
+                w.append("return sb.toString();");
+            } else {
                 w.append("return sb.append(\"}\").toString();");
             }
             w.append("}");
         }
 
-        void printer(String expr, boolean isToken) {
-            String res;
-            if (isToken) {
-                if (Debug.printTokenQuote) {
-                    res = String.format("printToken(%s, sb);", expr);
-                } else {
-                    res = String.format("sb.append(%s.value);", expr);
-                }
+        @Override
+        protected void printToken(String expr) {
+            if (Debug.printTokenQuote) {
+                w.append("printToken(%s, sb);", expr);
             } else {
-                res = String.format("sb.append(%s.toString());", expr);
+                w.append("sb.append(%s.value);", expr);
             }
-            w.append("%s", res);
         }
 
         @Override
-        public Void visitFactored(Factored factored, Void arg) {
-            printer(factored.astInfo.varName, factored.original.isToken);
-            return null;
+        protected void printRule(String expr) {
+            w.append("sb.append(%s.toString());", expr);
         }
 
         @Override
-        public Void visitName(Name name, Void arg) {
-            if (cur > 0) {
-                w.append("if(!first){");
-                w.append("sb.append(\"%s\");", options.sequenceDelimiter);
-                w.append("}");
-            }
-            printer(name.astInfo.varName, name.isToken);
-            return null;
+        protected void printAltField(Node alt) {
+            w.append("sb.append(%s);", alt.astInfo.varName);
         }
 
         @Override
-        public Void visitSequence(Sequence s, Void arg) {
-            nonEmpty = false;
-            int backup = cur;
-            cur = 0;
+        protected void beginSequence() {
             w.append("boolean first = true;");
-            for (int i = 0; i < s.size(); i++) {
-                Node ch = s.get(i);
-                ch.accept(this, null);
-                cur++;
-                if (ch.isName() && i < s.size() - 1) {
-                    if (!nonEmpty) {//is already set
-                        w.append("first = false;");
-                    }
-                    nonEmpty = true;
-                }
-            }
-            cur = backup;
-            return null;
         }
 
         @Override
-        public Void visitRegex(Regex regex, Void arg) {
-            var name = regex.node.asName();
-            var v = name.astInfo.varName;
-            if (regex.isOptional()) {
-                w.append("if(%s != null){", v);
-                name.accept(this, null);
-                w.append("first = false;");
-                w.append("}");
-            } else {
-                w.append("if(!%s.isEmpty()){", v);
-                if (cur > 0) {
-                    w.append("if(!first){");
-                    w.append("sb.append(\"%s\");", options.sequenceDelimiter);
-                    w.append("}");
-                }
-                w.append("sb.append('[');");
-                w.append("for(int i = 0;i < %s.size();i++){", v);
-                printer(String.format("%s.get(i)", v), name.isToken);
-                w.append("if(i < %s.size() - 1) sb.append(\"%s\");", v, options.arrayDelimiter);
-                w.append("}");
-                w.append("sb.append(']');");
-                w.append("first = false;");
-                w.append("}");
-            }
-            return null;
+        protected void writeSeparatorCheck() {
+            w.append("if(!first){");
+            w.append("sb.append(\"%s\");", options.sequenceDelimiter);
+            w.append("}");
         }
 
         @Override
-        public Void visitOr(Or or, Void arg) {
-            for (int i = 0; i < or.size(); i++) {
-                if (i == 0) {
-                    w.append("if(which == 1){");
-                } else {
-                    w.append("else if(which == %d){", i + 1);
-                }
-                Node ch = or.get(i);
-                //alternative is always a generated class with toString
-                w.append("sb.append(%s);", ch.astInfo.varName);
-                w.append("}");//if
-            }
-            return null;
+        protected String optionalCondition(String v) {
+            return v + " != null";
+        }
+
+        @Override
+        protected String listCondition(String v) {
+            return "!" + v + ".isEmpty()";
+        }
+
+        @Override
+        protected String listAccess(String v) {
+            return v + ".get(i)";
+        }
+
+        @Override
+        protected void writeListBegin() {
+            w.append("sb.append('[');");
+        }
+
+        @Override
+        protected void writeListEnd() {
+            w.append("sb.append(']');");
+        }
+
+        @Override
+        protected void writeListSeparator(String v) {
+            w.append("if(i < %s.size() - 1) sb.append(\"%s\");", v, options.arrayDelimiter);
+        }
+
+        @Override
+        protected void writeFirstFalse() {
+            w.append("first = false;");
         }
     }
 }

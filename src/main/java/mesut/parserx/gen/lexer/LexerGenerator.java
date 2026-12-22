@@ -8,7 +8,6 @@ import mesut.parserx.nodes.ModeBlock;
 import mesut.parserx.nodes.Name;
 import mesut.parserx.nodes.TokenDecl;
 import mesut.parserx.nodes.Tree;
-import mesut.parserx.utils.UnicodeUtils;
 
 import java.io.IOException;
 import java.util.Map;
@@ -39,40 +38,6 @@ public class LexerGenerator {
         return gen;
     }
 
-    //compress boolean bits to integers
-    public static int[] makeIntArr(boolean[] arr) {
-        int[] res = new int[arr.length / 32 + 1];
-        int pos = 0;
-        int cur;
-        for (int start = 0; start < arr.length; start += 32) {
-            cur = 0;
-            for (int j = 0; j < 32 && start + j < arr.length; j++) {
-                int bit = arr[start + j] ? 1 : 0;
-                cur |= bit << j;
-            }
-            res[pos++] = cur;
-        }
-        return res;
-    }
-
-    public static String writeIntArr(int[] arr) {
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < arr.length; i++) {
-            if (i > 0) {
-                sb.append(",");
-            }
-            sb.append(arr[i]);
-        }
-        return sb.toString();
-    }
-
-    public static String makeOctal(int val) {
-        if (val <= 255) {
-            return "\\" + Integer.toOctalString(val);
-        }
-        return UnicodeUtils.escapeUnicode(val);
-    }
-
     public void generate() throws IOException {
         dfa = tree.makeNFA().dfa();
         if (tree.options.minimize) {
@@ -95,7 +60,7 @@ public class LexerGenerator {
         for (var state : dfa.it()) {
             arr[state.id] = state.accepting;
         }
-        return makeIntArr(arr);
+        return mesut.parserx.gen.CodeUtils.makeIntArr(arr);
     }
 
     public int[] more() {
@@ -105,7 +70,7 @@ public class LexerGenerator {
                 arr[state.id] = true;
             }
         }
-        return makeIntArr(arr);
+        return mesut.parserx.gen.CodeUtils.makeIntArr(arr);
     }
 
     private void actions() {
@@ -160,7 +125,7 @@ public class LexerGenerator {
                 arr[state.id] = true;
             }
         }
-        return makeIntArr(arr);
+        return mesut.parserx.gen.CodeUtils.makeIntArr(arr);
     }
 
     private void nameAndId() {

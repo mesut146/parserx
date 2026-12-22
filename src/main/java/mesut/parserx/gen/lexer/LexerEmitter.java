@@ -1,6 +1,9 @@
 package mesut.parserx.gen.lexer;
 
 import mesut.parserx.dfa.NFA;
+import mesut.parserx.gen.Options;
+import mesut.parserx.gen.Template;
+import mesut.parserx.nodes.NodeList;
 import mesut.parserx.dfa.Transition;
 import mesut.parserx.nodes.Node;
 import mesut.parserx.nodes.Range;
@@ -11,11 +14,58 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
 
-import static mesut.parserx.gen.lexer.LexerGenerator.makeOctal;
+import static mesut.parserx.gen.CodeUtils.makeOctal;
 
 //shared table/data emitters for java and c++ lexer backends
 public class LexerEmitter {
     static final int COLUMN = 20;
+
+    //common template variables for generated lexer classes
+    public static void setBaseVars(Template t, Options options) {
+        t.set("lexer_class", options.lexerClass);
+        t.set("token_class", options.tokenClass);
+        t.set("next_token", options.lexerFunction);
+    }
+
+    //state arrays used by lexer runtime
+    public static void setStateLists(Template t, LexerGenerator gen) {
+        t.set("skip_list", NodeList.join(gen.skipList(), ","));
+        t.set("final_list", NodeList.join(gen.acc(), ","));
+        t.set("more", NodeList.join(gen.more(), ","));
+    }
+
+    public static void setNamespace(Template t, Options options) {
+        t.set("namespace_begin", options.namespaceBegin());
+        t.set("namespace_end", options.namespaceEnd());
+    }
+
+    public static String members(LexerGenerator gen, String indent) {
+        if (gen.tree.lexerMembers == null) return "";
+        var sb = new StringBuilder();
+        for (var member : gen.tree.lexerMembers.members) {
+            sb.append(indent).append(member).append("\n");
+        }
+        return sb.toString();
+    }
+
+    //quoted packed transition string split across lines
+    public static String transLiteral(NFA dfa, boolean includeAlphabet, String firstIndent, String rowIndent, String joiner) {
+        var sb = new StringBuilder();
+        if (includeAlphabet) {
+            sb.append("\"");
+            sb.append(makeOctal(dfa.getAlphabet().size()));
+            sb.append("\" +\n");
+        }
+        var chunks = transChunks(dfa);
+        for (int i = 0; i < chunks.size(); i++) {
+            if (i > 0) sb.append(joiner);
+            sb.append(i == 0 ? firstIndent : rowIndent);
+            sb.append("\"");
+            sb.append(chunks.get(i));
+            sb.append("\"");
+        }
+        return sb.toString();
+    }
 
     public static String modeDecls(NFA dfa, boolean java) {
         var sb = new StringBuilder();

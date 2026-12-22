@@ -3,13 +3,11 @@ package mesut.parserx.gen.lexer;
 import mesut.parserx.dfa.NFA;
 import mesut.parserx.gen.Options;
 import mesut.parserx.gen.Template;
-import mesut.parserx.nodes.NodeList;
 import mesut.parserx.utils.Utils;
 
 import java.io.File;
 import java.io.IOException;
 
-import static mesut.parserx.gen.lexer.LexerGenerator.makeOctal;
 
 public class JavaLexer {
     Template template;
@@ -30,22 +28,9 @@ public class JavaLexer {
         } else {
             template.set("package", "package " + options.packageName + ";\n");
         }
-        template.set("lexer_class", options.lexerClass);
-        template.set("token_class", options.tokenClass);
-        template.set("next_token", options.lexerFunction);
-        template.set("skip_list", NodeList.join(gen.skipList(), ","));
-        template.set("final_list", NodeList.join(gen.acc(), ","));
-        template.set("more", NodeList.join(gen.more(), ","));
-
-        if (gen.tree.lexerMembers != null) {
-            var sb = new StringBuilder();
-            for (var member : gen.tree.lexerMembers.members) {
-                sb.append("    ").append(member).append("\n");
-            }
-            template.set("members", sb.toString());
-        } else {
-            template.set("members", "");
-        }
+        LexerEmitter.setBaseVars(template, options);
+        LexerEmitter.setStateLists(template, gen);
+        template.set("members", LexerEmitter.members(gen, "    "));
 
         nameAndId();
         writeTrans();
@@ -76,20 +61,7 @@ public class JavaLexer {
     }
 
     void writeTrans() {
-        var chunks = LexerEmitter.transChunks(dfa);
-        var sb = new StringBuilder();
-        sb.append("\"");
-        sb.append(makeOctal(dfa.getAlphabet().size()));
-        sb.append("\" +\n");
-        for (int i = 0; i < chunks.size(); i++) {
-            sb.append("        \"");
-            sb.append(chunks.get(i));
-            sb.append("\"");
-            if (i < chunks.size() - 1) {
-                sb.append(" +\n");
-            }
-        }
-        template.set("trans", sb.toString());
+        template.set("trans", LexerEmitter.transLiteral(dfa, true, "        ", "        ", " +\n"));
     }
 
     private void nameAndId() {

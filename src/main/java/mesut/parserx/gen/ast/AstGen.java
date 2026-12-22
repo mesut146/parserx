@@ -1,29 +1,42 @@
 package mesut.parserx.gen.ast;
 
-import mesut.parserx.gen.Lang;
 import mesut.parserx.gen.AstInfo;
-import mesut.parserx.gen.lldfa.ItemSet;
 import mesut.parserx.gen.AstType;
+import mesut.parserx.gen.Lang;
+import mesut.parserx.gen.lldfa.ItemSet;
 import mesut.parserx.nodes.*;
 import mesut.parserx.utils.CountingMap2;
 
 import java.io.IOException;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 //generate ast file and astinfo per node
 public class AstGen extends BaseVisitor<Void, Void> {
     Tree tree;
+    Lang target;
     RuleDecl curRule;
     String outer;
     AstType outerCls;
     CountingMap2<String, String> varCount = new CountingMap2<>();
+    //names that cannot be used as c++ members without hiding a type
+    Set<String> reservedNames = new HashSet<>();
+    Map<String, Set<String>> usedNames = new HashMap<>();
 
     public AstGen(Tree tree) {
+        this(tree, Lang.JAVA);
+    }
+
+    public AstGen(Tree tree, Lang target) {
         this.tree = tree;
+        this.target = target;
     }
 
     public static void gen(Tree tree, Lang target) throws IOException {
-        new AstGen(tree).gen();
+        new AstGen(tree, target).gen();
         if (target == Lang.JAVA) {
             new JavaAst(tree).genAst();
         } else if (target == Lang.CPP) {
@@ -46,6 +59,7 @@ public class AstGen extends BaseVisitor<Void, Void> {
     }
 
     public void gen() {
+        initReservedNames();
         for (var decl : tree.rules) {
             //decl.retType = new AstType(tree.options.astClass, Utils.camel(decl.baseName()) + tree.options.nodeSuffix);
             decl.retType = new AstType(tree.options.astClass, decl.baseName() + tree.options.nodeSuffix);
@@ -56,6 +70,17 @@ public class AstGen extends BaseVisitor<Void, Void> {
         }
     }
 
+    void initReservedNames() {
+        if (target != Lang.CPP) return;
+        for (var decl : tree.rules) {
+            reservedNames.add(decl.baseName() + tree.options.nodeSuffix);
+        }
+        reservedNames.add(tree.options.tokenClass);
+        reservedNames.add(tree.options.astClass);
+        reservedNames.add("which");
+        reservedNames.add("holder");
+    }
+
     @Override
     public Void visitOr(Or or, Void arg) {
         for (int id = 1; id <= or.size(); id++) {
@@ -63,7 +88,11 @@ public class AstGen extends BaseVisitor<Void, Void> {
             if (ch.isEpsilon()) continue;
             ch.astInfo.which = Optional.of(id);
             ch.astInfo.altType = new AstType(curRule.retType, "Alt" + id);
-            ch.astInfo.varName = altVar(ch);
+            var altName = altVar(ch);
+            if (target == Lang.CPP) {
+                altName = cppName(curRule.retType.toString(), altName);
+            }
+            ch.astInfo.varName = altName;
             ch.astInfo.outerVar = outer;
             outer = ch.astInfo.varName;
             outerCls = ch.astInfo.altType;
@@ -105,7 +134,21 @@ public class AstGen extends BaseVisitor<Void, Void> {
     String getVarName(Name name) {
         if (name.astInfo.varName != null) return name.astInfo.varName;
         int i = varCount.get(outerCls.toString(), name.name);
-        return i == 1 ? name.name : name.name + i;
+        var res = i == 1 ? name.name : name.name + i;
+        if (target == Lang.CPP) {
+            res = cppName(outerCls.toString(), res);
+        }
+        return res;
+    }
+
+    //avoid member names that hide a class/type in c++
+    String cppName(String scope, String base) {
+        String res = base;
+        var used = usedNames.computeIfAbsent(scope, k -> new HashSet<>());
+        while (reservedNames.contains(res) || res.matches("Alt\\d+") || !used.add(res)) {
+            res += "_";
+        }
+        return res;
     }
 
     String altVar(Node ch) {

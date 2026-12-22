@@ -11,10 +11,9 @@ import java.io.File;
 import java.io.IOException;
 import java.util.HashMap;
 
-import static mesut.parserx.gen.lexer.LexerGenerator.makeOctal;
+import static mesut.parserx.gen.CodeUtils.makeOctal;
 
 public class CcStateGenJava {
-    static final int INVALID_STATE = -1;
     Tree tree;
     Options options;
     CodeWriter w = new CodeWriter(true);
@@ -38,10 +37,7 @@ public class CcStateGenJava {
         ParserGen.writeTS(options);
         idMap = LexerGenerator.gen(tree, Lang.JAVA).idMap;
         table = LlTable.build(tree, builder, idMap);
-        int ruleIndex = 0;
-        for (var rule : builder.rules.keySet()) {
-            indexMap.put(rule, ruleIndex++);
-        }
+        indexMap = ParserGen.indexRules(builder);
 
         header();
         writeUnpack();
@@ -145,7 +141,7 @@ public class CcStateGenJava {
     }
 
     String getPacked() {
-        return table.javaPacked(LexerGenerator::makeOctal);
+        return table.javaPacked(CodeUtils::makeOctal);
     }
 
 }

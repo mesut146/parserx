@@ -1,7 +1,8 @@
 package mesut.parserx.gen.lr;
 
+import mesut.parserx.gen.CodeUtils;
+
 import mesut.parserx.gen.IdMap;
-import mesut.parserx.gen.lexer.LexerGenerator;
 import mesut.parserx.gen.ParserUtils;
 import mesut.parserx.nodes.RuleDecl;
 import mesut.parserx.utils.UnicodeUtils;
@@ -77,7 +78,7 @@ public class LrGenModel {
             arr[i] = rd.transformInfo != null && rd.transformInfo.isPlus && rd.rhs.isSequence() && rd.rhs.asSequence().size() == 2;
             i++;
         }
-        return LexerGenerator.makeIntArr(arr);
+        return CodeUtils.makeIntArr(arr);
     }
 
     public int[] isStarPacked() {
@@ -87,7 +88,7 @@ public class LrGenModel {
             arr[i] = rd.transformInfo != null && rd.transformInfo.isStar && rd.rhs.asSequence().get(0).isName();
             i++;
         }
-        return mesut.parserx.gen.lexer.LexerGenerator.makeIntArr(arr);
+        return CodeUtils.makeIntArr(arr);
     }
 
     //state table as a flat list: state count, symbol count, accept, then per state shifts/reduces

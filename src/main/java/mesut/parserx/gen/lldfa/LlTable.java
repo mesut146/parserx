@@ -61,29 +61,8 @@ public class LlTable {
         return table;
     }
 
-    //java template expects packed char string
-    public String javaPacked(java.util.function.IntFunction<String> octal) {
-        var sb = new StringBuilder();
-        sb.append("\"");
-        sb.append(octal.apply(rules.size()));
-        sb.append(octal.apply(tokenCount));
-        for (var rule : rules) {
-            sb.append(octal.apply(rule.states.size() - 1));
-            for (int i = 1; i < rule.states.size(); i++) {
-                var state = rule.states.get(i);
-                sb.append(octal.apply(state.transitions.size()));
-                for (var tr : state.transitions) {
-                    sb.append(octal.apply(tr[0]));
-                    sb.append(octal.apply(tr[1]));
-                }
-            }
-        }
-        sb.append("\"");
-        return sb.toString();
-    }
-
-    //cpp template expects flat int array
-    public List<Integer> cppData() {
+    //flat packed representation shared by java and cpp backends
+    public List<Integer> flatData() {
         var data = new ArrayList<Integer>();
         data.add(rules.size());
         data.add(tokenCount);
@@ -99,5 +78,16 @@ public class LlTable {
             }
         }
         return data;
+    }
+
+    //java template expects packed char string
+    public String javaPacked(java.util.function.IntFunction<String> octal) {
+        var sb = new StringBuilder();
+        sb.append("\"");
+        for (var value : flatData()) {
+            sb.append(octal.apply(value));
+        }
+        sb.append("\"");
+        return sb.toString();
     }
 }

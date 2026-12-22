@@ -5,12 +5,14 @@ import mesut.parserx.gen.Lang;
 import mesut.parserx.gen.Options;
 import mesut.parserx.gen.Template;
 import mesut.parserx.gen.ast.AstGen;
+import mesut.parserx.nodes.Name;
 import mesut.parserx.nodes.RuleDecl;
 import mesut.parserx.nodes.Tree;
 import mesut.parserx.utils.Utils;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.HashMap;
 
 public class ParserGen {
 
@@ -62,16 +64,35 @@ public class ParserGen {
     }
 
     public static String ruleHeader(RuleDecl decl) {
+        return ruleHeader(decl, false);
+    }
+
+    public static String ruleHeader(RuleDecl decl, boolean cpp) {
         StringBuilder sb = new StringBuilder();
         sb.append(decl.ref.name);
         sb.append("(");
-        if (!decl.parameterList.isEmpty()) {
-            for (int i = 0; i < decl.parameterList.size(); i++) {
-                if (i > 0) sb.append(", ");
-                sb.append(decl.parameterList.get(i).toString());
+        for (int i = 0; i < decl.parameterList.size(); i++) {
+            if (i > 0) sb.append(", ");
+            var param = decl.parameterList.get(i);
+            if (cpp) {
+                if (param.type != null) {
+                    sb.append(param.type.cpp()).append("* ");
+                }
+                sb.append(param.name);
+            } else {
+                sb.append(param.toString());
             }
         }
         sb.append(")");
         return sb.toString();
+    }
+
+    public static HashMap<Name, Integer> indexRules(LLDfaBuilder builder) {
+        var map = new HashMap<Name, Integer>();
+        int index = 0;
+        for (var rule : builder.rules.keySet()) {
+            map.put(rule, index++);
+        }
+        return map;
     }
 }

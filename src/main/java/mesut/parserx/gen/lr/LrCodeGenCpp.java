@@ -1,6 +1,7 @@
 package mesut.parserx.gen.lr;
 
 import mesut.parserx.gen.IdMap;
+import mesut.parserx.gen.CodeUtils;
 import mesut.parserx.gen.CodeWriter;
 import mesut.parserx.gen.IdMap;
 import mesut.parserx.gen.Lang;
@@ -51,9 +52,7 @@ public class LrCodeGenCpp {
         h.append("#include \"%s.h\"", options.lexerClass);
         h.append("#include \"Node.h\"");
         h.append("");
-        if (options.namespace != null) {
-            h.append("namespace %s {", options.namespace);
-        }
+        options.openNamespace(h);
         h.append("class %s {", options.parserClass);
         h.append("%s& lexer;", options.lexerClass);
         h.append("std::stack<Node*> stack;");
@@ -68,31 +67,27 @@ public class LrCodeGenCpp {
         h.append("Node* parse();");
         h.down();
         h.append("};");
-        if (options.namespace != null) {
-            h.append("}");
-        }
+        options.closeNamespace(h);
     }
 
     void writeSource() {
         cpp.append("#include \"%s.h\"", options.parserClass);
         cpp.append("#include <stdexcept>");
         cpp.append("");
-        if (options.namespace != null) {
-            cpp.append("namespace %s {", options.namespace);
-        }
-        cpp.append("static const int table_data[] = {%s};", join(model.tableData()));
+        options.openNamespace(cpp);
+        cpp.append("static const int table_data[] = {%s};", CodeUtils.joinInts(model.tableData(), ", ", 40));
         cpp.append("");
-        cpp.append("static const int rhs_sizes[] = {%s};", join(model.rhsSizes()));
+        cpp.append("static const int rhs_sizes[] = {%s};", CodeUtils.joinInts(model.rhsSizes(), ", ", 40));
         cpp.append("");
-        cpp.append("static const int ruleIds[] = {%s};", join(model.ruleIds()));
+        cpp.append("static const int ruleIds[] = {%s};", CodeUtils.joinInts(model.ruleIds(), ", ", 40));
         cpp.append("");
         cpp.append("static const char* rule_names[] = {%s};", model.names());
         cpp.append("");
-        cpp.append("static const int alt_map[] = {%s};", join(model.altMap()));
+        cpp.append("static const int alt_map[] = {%s};", CodeUtils.joinInts(model.altMap(), ", ", 40));
         cpp.append("");
-        cpp.append("static const int isPlus[] = {%s};", join(toList(model.isPlusPacked())));
+        cpp.append("static const int isPlus[] = {%s};", CodeUtils.joinInts(toList(model.isPlusPacked()), ", ", 40));
         cpp.append("");
-        cpp.append("static const int isStar[] = {%s};", join(toList(model.isStarPacked())));
+        cpp.append("static const int isStar[] = {%s};", CodeUtils.joinInts(toList(model.isStarPacked()), ", ", 40));
         cpp.append("");
         cpp.append("std::vector<std::vector<int>> %s::table;", options.parserClass);
         cpp.append("");
@@ -193,25 +188,13 @@ public class LrCodeGenCpp {
         cpp.append("}");
         cpp.append("}");
         cpp.append("}");
-        if (options.namespace != null) {
-            cpp.append("}");
-        }
+        options.closeNamespace(cpp);
     }
 
     List<Integer> toList(int[] arr) {
         var list = new ArrayList<Integer>();
         for (int i : arr) list.add(i);
         return list;
-    }
-
-    String join(List<Integer> data) {
-        var sb = new StringBuilder();
-        for (int i = 0; i < data.size(); i++) {
-            if (i > 0) sb.append(", ");
-            sb.append(i % 40 == 39 && i < data.size() - 1 ? "\n" : "");
-            sb.append(data.get(i));
-        }
-        return sb.toString();
     }
 
     void writeNode() throws IOException {
@@ -223,9 +206,7 @@ public class LrCodeGenCpp {
         w.append("#include <sstream>");
         w.append("#include \"%s.h\"", options.tokenClass);
         w.append("");
-        if (options.namespace != null) {
-            w.append("namespace %s {", options.namespace);
-        }
+        options.openNamespace(w);
         w.append("//a token or a rule");
         w.append("class Node {");
         w.append("public:");
@@ -263,9 +244,7 @@ public class LrCodeGenCpp {
         w.append("}");
         w.down();
         w.append("};");
-        if (options.namespace != null) {
-            w.append("}");
-        }
+        options.closeNamespace(w);
         Utils.write(w.get(), new File(options.outDir, "Node.h"));
     }
 
@@ -273,9 +252,7 @@ public class LrCodeGenCpp {
         var w = new CodeWriter(true);
         w.append("#pragma once");
         w.append("");
-        if (options.namespace != null) {
-            w.append("namespace %s {", options.namespace);
-        }
+        options.openNamespace(w);
         w.append("namespace Symbols {");
         for (int id = 0; id <= idMap.lastId; id++) {
             var name = idMap.getName(id);
@@ -283,9 +260,7 @@ public class LrCodeGenCpp {
             w.append("constexpr int %s = %d;", id == 0 ? "EOF_" : name.name, id);
         }
         w.append("}");
-        if (options.namespace != null) {
-            w.append("}");
-        }
+        options.closeNamespace(w);
         Utils.write(w.get(), new File(options.outDir, "Symbols.h"));
     }
 }

@@ -19,4 +19,25 @@ public class Options {
     public boolean strict = false;
     //minimize generated lexer dfa
     public boolean minimize = true;
+
+    public boolean hasNamespace() {
+        return namespace != null && !namespace.isEmpty();
+    }
+
+    public String namespaceBegin() {
+        return hasNamespace() ? "namespace " + namespace + " {" : "";
+    }
+
+    public String namespaceEnd() {
+        return hasNamespace() ? "}" : "";
+    }
+
+    //open/close a c++ namespace in generated code if configured
+    public void openNamespace(CodeWriter w) {
+        if (hasNamespace()) w.append("namespace %s {", namespace);
+    }
+
+    public void closeNamespace(CodeWriter w) {
+        if (hasNamespace()) w.append("}");
+    }
 }
