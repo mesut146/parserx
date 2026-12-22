@@ -236,30 +236,4 @@ public class LrDFAGen {
     }
 
 
-    public void genGoto() {
-        for (var set : itemSets) {
-            for (var item : set.all) {
-                if (item.dotPos != 0 || item.isReduce(tree)) continue;
-                //walk to reduce state of item and set goto
-
-                var curItem = item;
-                var any = true;
-                while (any) {
-                    any = false;
-                    //transitions of item
-                    for (var next : curItem.next) {
-                        if (next.isReduce(tree)) {
-                            //set goto
-                            next.gotoSet.add(set);
-                            if (debug) System.out.println("set goto");
-                        } else {
-                            curItem = next;
-                            any = true;
-                        }
-                    }
-                }
-            }
-        }
-    }
-
 }

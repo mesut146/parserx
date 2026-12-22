@@ -9,7 +9,6 @@ import java.util.*;
 public class LrItem extends ItemBase {
     public static int lastId = 0;
     public Set<Name> lookAhead = new HashSet<>();
-    public Set<LrItemSet> gotoSet = new HashSet<>();
     public List<LrItem> next = new ArrayList<>();
     public LrItemSet set;
     public int id = -1;
