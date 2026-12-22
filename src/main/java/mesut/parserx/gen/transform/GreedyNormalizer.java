@@ -7,6 +7,7 @@ import mesut.parserx.nodes.*;
 import mesut.parserx.utils.CountingMap2;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -16,6 +17,7 @@ public class GreedyNormalizer extends Transformer {
     boolean modified;
     Puller puller;
     CountingMap2<RuleDecl, Name> factorCount = new CountingMap2<>();
+    int ruleCount = 0;
 
     public GreedyNormalizer(Tree tree) {
         super(tree);
@@ -62,6 +64,11 @@ public class GreedyNormalizer extends Transformer {
             if (debug) {
                 System.out.println("greediness in " + curRule.ref);
                 System.out.println(seq);
+            }
+            //a loop that can consume the next element: split with a right recursive rule
+            if (a.isStar() || a.isPlus()) {
+                modified = true;
+                return splitLoop(seq, i, a, b);
             }
             modified = true;
 
@@ -118,6 +125,11 @@ public class GreedyNormalizer extends Transformer {
                 }
                 fs.add(f);
             }
+            if (ors.isEmpty()) {
+                //puller found no split, leave this pair as is
+                modified = false;
+                continue;
+            }
             List<Node> res = new ArrayList<>(seq.list);
             res.remove(i + 1);
             res.set(i, new Group(Or.make(ors)));
@@ -125,6 +137,28 @@ public class GreedyNormalizer extends Transformer {
             return Sequence.make(res);
         }
         return seq;
+    }
+
+    //X* b = R with R: X R | b
+    //X+ b = X R with R: X R | b
+    Node splitLoop(Sequence seq, int i, Node loop, Node follower) {
+        Node body = loop.asRegex().node.copy();
+        String name;
+        do {
+            name = curRule.baseName() + "_greedy" + ruleCount++;
+        } while (tree.getRule(name) != null);
+        var rec = new Name(name);
+        var rule = new RuleDecl(name, Or.make(new Sequence(body.copy(), rec.copy()), follower.copy()));
+        tree.addRuleBelow(rule, curRule);
+
+        var res = new ArrayList<>(seq.list);
+        res.remove(i + 1);
+        if (loop.isPlus()) {
+            res.set(i, Sequence.make(body.copy(), rec.copy()));
+        } else {
+            res.set(i, rec.copy());
+        }
+        return Sequence.make(res);
     }
 
     public static class TailInfo {
@@ -137,6 +171,7 @@ public class GreedyNormalizer extends Transformer {
         private final Set<Name> first;
         private final Tree tree;
         private final Node node;
+        private final Set<Name> visited = new HashSet<>();
         boolean foundLoop;
 
         public GreedyVisitor(Set<Name> first, Tree tree, Node node) {
@@ -154,7 +189,11 @@ public class GreedyNormalizer extends Transformer {
                 return info;
             }
             if (name.isRule()) {
-                return tree.getRule(name).rhs.accept(this, arg);
+                //prevent infinite recursion on cyclic rules
+                if (!visited.add(name)) return null;
+                var res = tree.getRule(name).rhs.accept(this, arg);
+                visited.remove(name);
+                return res;
             }
             return null;
         }
