@@ -47,11 +47,11 @@ public class AstGen extends BaseVisitor<Void, Void> {
             var ch = or.get(id - 1);
             if (ch.isEpsilon()) continue;
             ch.astInfo.which = Optional.of(id);
-            ch.astInfo.nodeType = new Type(curRule.retType, "Alt" + id);
+            ch.astInfo.altType = new Type(curRule.retType, "Alt" + id);
             ch.astInfo.varName = altVar(ch);
             ch.astInfo.outerVar = outer;
             outer = ch.astInfo.varName;
-            outerCls = ch.astInfo.nodeType;
+            outerCls = ch.astInfo.altType;
             ch.accept(this, null);
         }
         return null;
@@ -74,6 +74,7 @@ public class AstGen extends BaseVisitor<Void, Void> {
         ch.astInfo.outerVar = outer;
         ch.astInfo.varName = regex.astInfo.varName;
         ch.astInfo.nodeType = new Type(ch.isToken ? tree.options.tokenClass : ch.name);
+        ch.astInfo.isInLoop = regex.isStar() || regex.isPlus();
         return null;
     }
 
@@ -89,7 +90,7 @@ public class AstGen extends BaseVisitor<Void, Void> {
         } else if (ch.isSequence() && ch.asSequence().size() == 1 && !ch.asSequence().get(0).isEpsilon()) {
             return ItemSet.sym(ch.asSequence().get(0)).name;
         } else {
-            return ch.astInfo.nodeType.name.toLowerCase();
+            return ch.astInfo.altType.name.toLowerCase();
         }
     }
 }

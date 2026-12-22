@@ -17,6 +17,7 @@ public class ParserGen {
     public static void genCC(Tree tree, Lang target) throws IOException {
         tree.prepare();
         //LexerGenerator.gen(tree, target);
+        //todo greedy normalizer needs ast info for rules it creates after this point
         new Normalizer(tree).normalize();
         AstGen.gen(tree, target);
         if (target == Lang.JAVA) {

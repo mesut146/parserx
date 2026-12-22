@@ -556,6 +556,26 @@ public class LLDfaBuilder {
         }
 
         @Override
+        public Boolean visitGroup(Group group, Void arg) {
+            return group.node.accept(this, arg);
+        }
+
+        @Override
+        public Boolean visitRegex(Regex regex, Void arg) {
+            return regex.node.accept(this, arg);
+        }
+
+        @Override
+        public Boolean visitName(Name name, Void arg) {
+            return false;
+        }
+
+        @Override
+        public Boolean visitEpsilon(Epsilon epsilon, Void arg) {
+            return false;
+        }
+
+        @Override
         public Boolean visitSequence(Sequence seq, Void arg) {
             for (int i = 0; i < seq.size(); i++) {
                 if (i == seq.size() - 1) break;

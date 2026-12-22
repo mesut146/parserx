@@ -59,7 +59,7 @@ public class CcStateGenJava {
                 w.append("case %d:{", i);
                 var n = new NormalWriter(w, tree);
                 n.curRule = decl;
-                ch.accept(n, null);
+                n.writeAlt(ch);
                 w.append("break;");
                 w.append("}");
             }

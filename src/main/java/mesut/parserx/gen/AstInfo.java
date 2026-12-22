@@ -8,6 +8,8 @@ public class AstInfo {
     public String varName;
     public String outerVar;
     public Type nodeType;
+    //class generated for an alternative of an Or
+    public Type altType;
     public boolean isFactor;//no assign
     public boolean isInLoop;
     public boolean isPrimary;
@@ -18,6 +20,7 @@ public class AstInfo {
         res.varName = varName;
         res.outerVar = outerVar;
         res.nodeType = nodeType;
+        res.altType = altType;
         res.isFactor = isFactor;
         res.isInLoop = isInLoop;
         res.which = which;

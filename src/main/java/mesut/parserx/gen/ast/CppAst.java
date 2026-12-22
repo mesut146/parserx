@@ -260,7 +260,7 @@ public class CppAst {
                 ch.astInfo.which = Optional.of(num);
                 //sequence
                 //complex choice point inits holder
-                ch.astInfo.nodeType = clsName;
+                ch.astInfo.altType = clsName;
                 ch.astInfo.varName = v;
                 ch.astInfo.outerVar = outerVar;
                 parent.append("%s* %s;", clsName.name, v);

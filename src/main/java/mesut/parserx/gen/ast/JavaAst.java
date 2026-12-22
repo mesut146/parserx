@@ -87,7 +87,7 @@ public class JavaAst extends BaseVisitor<Void, Void> {
         w.append("public int which;");
         for (var ch : or) {
             if (ch.isEpsilon()) continue;
-            w.append("%s %s;", ch.astInfo.nodeType.name, ch.astInfo.varName);
+            w.append("%s %s;", ch.astInfo.altType.name, ch.astInfo.varName);
         }
         return null;
     }
@@ -95,7 +95,7 @@ public class JavaAst extends BaseVisitor<Void, Void> {
     void orInit(Or or) {
         for (var ch : or) {
             if (ch.isEpsilon()) continue;
-            w.append("public static class %s{", ch.astInfo.nodeType.name);
+            w.append("public static class %s{", ch.astInfo.altType.name);
             //holder ref
             w.append("%s holder;", curRule);
             ch.accept(this, null);
@@ -209,11 +209,8 @@ public class JavaAst extends BaseVisitor<Void, Void> {
                     w.append("else if(which == %d){", i + 1);
                 }
                 Node ch = or.get(i);
-                if (ch.isName()) {
-                    ch.accept(this, null);
-                } else {
-                    w.append("sb.append(%s);", ch.astInfo.varName);
-                }
+                //alternative is always a generated class with toString
+                w.append("sb.append(%s);", ch.astInfo.varName);
                 w.append("}");//if
             }
             return null;

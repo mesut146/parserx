@@ -139,25 +139,33 @@ public class GreedyNormalizer extends Transformer {
         return seq;
     }
 
-    //X* b = R with R: X R | b
-    //X+ b = X R with R: X R | b
+    //X* rest = R with R: X R | rest
+    //X+ rest = X R with R: X R | rest
+    //rest is the whole suffix so that the decision of R sees the full continuation
     Node splitLoop(Sequence seq, int i, Node loop, Node follower) {
         Node body = loop.asRegex().node.copy();
+        var restList = new ArrayList<Node>();
+        for (int k = i + 1; k < seq.size(); k++) {
+            restList.add(seq.get(k).copy());
+        }
+        var rest = Sequence.make(restList);
+
         String name;
         do {
             name = curRule.baseName() + "_greedy" + ruleCount++;
         } while (tree.getRule(name) != null);
         var rec = new Name(name);
-        var rule = new RuleDecl(name, Or.make(new Sequence(body.copy(), rec.copy()), follower.copy()));
+        var rule = new RuleDecl(name, Or.make(new Sequence(body.copy(), rec.copy()), rest.copy()));
         tree.addRuleBelow(rule, curRule);
 
-        var res = new ArrayList<>(seq.list);
-        res.remove(i + 1);
-        if (loop.isPlus()) {
-            res.set(i, Sequence.make(body.copy(), rec.copy()));
-        } else {
-            res.set(i, rec.copy());
+        var res = new ArrayList<Node>();
+        for (int k = 0; k < i; k++) {
+            res.add(seq.get(k));
         }
+        if (loop.isPlus()) {
+            res.add(body.copy());
+        }
+        res.add(rec.copy());
         return Sequence.make(res);
     }
 

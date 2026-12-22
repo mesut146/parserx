@@ -274,7 +274,7 @@ public class CcStateGenCpp {
                 cpp.append("case %d: {", i);
                 var n = new NormalWriterCpp(cpp, tree);
                 n.curRule = decl;
-                rhs.get(i - 1).accept(n, null);
+                n.writeAlt(rhs.get(i - 1));
                 cpp.append("break;");
                 cpp.append("}");
             }

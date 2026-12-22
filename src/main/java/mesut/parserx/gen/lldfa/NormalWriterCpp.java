@@ -150,12 +150,21 @@ public class NormalWriterCpp extends BaseVisitor<Void, Void> {
     }
 
     void createAlt(Node seq) {
-        if (seq.astInfo.nodeType == null) return;
-        var type = seq.astInfo.nodeType.cpp();
+        if (seq.astInfo.altType == null) return;
+        var type = seq.astInfo.altType.cpp();
         w.append("%s* %s = new %s();", type, seq.astInfo.varName, type);
         w.append("%s->holder = res;", seq.astInfo.varName);
         w.append("res->%s = %s;", seq.astInfo.varName, seq.astInfo.varName);
         w.append("res->which = %s;", seq.astInfo.which.get());
+    }
+
+    //write one alternative of a switch case
+    public void writeAlt(Node node) {
+        if (!node.isSequence()) {
+            //sequence creates its alt in visitSequence
+            createAlt(node);
+        }
+        node.accept(this, null);
     }
 
     @Override

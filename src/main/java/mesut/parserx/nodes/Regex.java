@@ -11,9 +11,6 @@ public class Regex extends Node {
         }
         this.node = node;
         this.type = type;
-        if (isStar() || isPlus()) {
-            this.node.astInfo.isInLoop = true;
-        }
     }
 
     public static Regex wrap(Node node, RegexType type) {
