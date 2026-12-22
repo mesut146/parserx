@@ -283,6 +283,10 @@ The grammar is checked before generation, and these are reported as errors:
 - string literals in rules without a matching token
 - `EOF` used as a token or rule name
 
+The LL backend additionally reports ambiguities it detects while building decision
+automata, as warnings: alternatives that can all match the same token, and greedy loops
+(`a*`, `a+`) that may consume tokens meant for the next element.
+
 ## Example
 
 ```

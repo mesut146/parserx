@@ -54,6 +54,29 @@ public class LLDfaTest {
 
 
     @Test
+    public void ambiguity() throws IOException {
+        var ambiguous = Env.tree("lldfa/ambiguous.g");
+        new Normalizer(ambiguous).normalize();
+        var builder = new LLDfaBuilder(ambiguous);
+        builder.factor();
+        Assert.assertFalse("ambiguous grammar must be reported", builder.conflicts.isEmpty());
+
+        var greedy = Env.tree("lldfa/greedy.g");
+        new Normalizer(greedy).normalize();
+        var greedyBuilder = new LLDfaBuilder(greedy);
+        greedyBuilder.factor();
+        Assert.assertTrue("greedy loop must be reported",
+                greedyBuilder.conflicts.stream().anyMatch(c -> c.greedy));
+
+        var clean = Env.tree("lldfa/simple.g");
+        new Normalizer(clean).normalize();
+        var cleanBuilder = new LLDfaBuilder(clean);
+        cleanBuilder.factor();
+        Assert.assertTrue("clean grammar must have no conflicts: " + cleanBuilder.conflicts,
+                cleanBuilder.conflicts.isEmpty());
+    }
+
+    @Test
     public void splitter() throws IOException {
         Tree tree = Env.tree("prefix.g");
         var split = Splitter.split(new Name("B"), tree);

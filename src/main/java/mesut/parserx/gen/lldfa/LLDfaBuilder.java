@@ -5,6 +5,7 @@ import mesut.parserx.gen.ItemSetBase;
 import mesut.parserx.gen.ParserUtils;
 import mesut.parserx.gen.lr.TreeInfo;
 import mesut.parserx.gen.transform.FactorHelper;
+import mesut.parserx.gen.transform.GreedyNormalizer;
 import mesut.parserx.nodes.*;
 import mesut.parserx.utils.Debug;
 import mesut.parserx.utils.Log;
@@ -26,6 +27,7 @@ public class LLDfaBuilder {
     Map<Name, Set<ItemSet>> rules = new LinkedHashMap<>();
     Set<ItemSet> all;
     Queue<ItemSet> queue = new LinkedList<>();
+    public List<Conflict> conflicts = new ArrayList<>();
 
     public LLDfaBuilder(Tree tree) {
         this.tree = tree;
@@ -133,8 +135,139 @@ public class LLDfaBuilder {
                 build(rd);
             }
         }
+        checkConflicts();
         if (tree.options.dump) {
             Debug.dot(tree, this);
+        }
+    }
+
+    //detect places where the decision dfa can not distinguish alternatives
+    public void checkConflicts() {
+        conflicts.clear();
+        var seen = new HashSet<String>();
+        for (var entry : rules.entrySet()) {
+            for (var set : entry.getValue()) {
+                checkFinalAlts(entry.getKey(), set, seen);
+                checkShiftAlts(entry.getKey(), set, seen);
+            }
+        }
+        for (var decl : tree.rules) {
+            checkGreedy(decl, seen);
+        }
+        if (!conflicts.isEmpty()) {
+            System.err.printf("%d possible grammar ambiguity(s):%n", conflicts.size());
+            for (var conflict : conflicts) {
+                System.err.println("  " + conflict);
+            }
+        }
+    }
+
+    //more than one alternative can complete in the same state
+    void checkFinalAlts(Name rule, ItemSet set, Set<String> seen) {
+        var alts = new TreeSet<Integer>();
+        for (var item : set.all) {
+            if (item.isReduce(tree) && item.rule.ref.equals(rule) && item.lookAhead.contains(dollar) && item.first) {
+                item.rule.which.ifPresent(alts::add);
+            }
+        }
+        if (alts.size() > 1) {
+            addConflict(new Conflict(rule, set.stateId, null, alts), seen);
+        }
+    }
+
+    //two shifts from the same state reach different alternatives with the same token
+    void checkShiftAlts(Name rule, ItemSet set, Set<String> seen) {
+        var map = new HashMap<Name, Set<Integer>>();
+        for (var tr : set.transitions) {
+            var alt = tr.target.which.orElse(0);
+            if (alt == 0) continue;
+            var sym = ItemSet.sym(tr.symbol);
+            var firstSet = sym.isToken ? Set.of(sym) : FirstSet.tokens(sym, tree);
+            for (var token : firstSet) {
+                map.computeIfAbsent(token, k -> new TreeSet<>()).add(alt);
+            }
+        }
+        for (var entry : map.entrySet()) {
+            if (entry.getValue().size() > 1) {
+                addConflict(new Conflict(rule, set.stateId, entry.getKey(), entry.getValue()), seen);
+            }
+        }
+    }
+
+    //a loop followed by an element that starts with the same tokens
+    void checkGreedy(RuleDecl decl, Set<String> seen) {
+        var visitor = new BaseVisitor<Void, Void>() {
+            @Override
+            public Void visitSequence(Sequence seq, Void arg) {
+                for (int i = 0; i < seq.size() - 1; i++) {
+                    var loop = seq.get(i);
+                    if (!(loop.isStar() || loop.isPlus())) continue;
+                    var next = seq.get(i + 1);
+                    var info = GreedyNormalizer.hasGreedyTail(loop.copy(), FirstSet.firstSet(next, tree), tree);
+                    if (info != null) {
+                        addConflict(Conflict.greedy(decl.ref, info.sym), seen);
+                    }
+                }
+                for (var ch : seq) {
+                    ch.accept(this, arg);
+                }
+                return null;
+            }
+
+            @Override
+            public Void visitOr(Or or, Void arg) {
+                for (var ch : or) ch.accept(this, arg);
+                return null;
+            }
+
+            @Override
+            public Void visitGroup(Group group, Void arg) {
+                return group.node.accept(this, arg);
+            }
+
+            @Override
+            public Void visitRegex(Regex regex, Void arg) {
+                return regex.node.accept(this, arg);
+            }
+        };
+        decl.rhs.accept(visitor, null);
+    }
+
+    void addConflict(Conflict conflict, Set<String> seen) {
+        if (seen.add(conflict.toString())) {
+            conflicts.add(conflict);
+        }
+    }
+
+    public static class Conflict {
+        public Name rule;
+        public int state;
+        public Name token;
+        public Set<Integer> alts;
+        public boolean greedy;
+
+        public Conflict(Name rule, int state, Name token, Set<Integer> alts) {
+            this.rule = rule;
+            this.state = state;
+            this.token = token;
+            this.alts = alts;
+        }
+
+        static Conflict greedy(Name rule, Name token) {
+            var res = new Conflict(rule, -1, token, new TreeSet<>());
+            res.greedy = true;
+            return res;
+        }
+
+        @Override
+        public String toString() {
+            if (greedy) {
+                return String.format("greedy loop in rule %s may consume %s meant for the next element", rule, token);
+            }
+            if (token == null) {
+                return String.format("rule %s state %d: alternatives %s can all match", rule, state, alts);
+            }
+            return String.format("rule %s state %d token %s: alternatives %s overlap", rule, state, token, alts);
         }
     }
 
