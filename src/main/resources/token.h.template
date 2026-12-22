@@ -2,6 +2,8 @@
 
 #include <string>
 
+$namespace_begin$
+
 class $token_class${
 public:
     int type;
@@ -18,3 +20,5 @@ public:
 
     std::string toString();
 };
+
+$namespace_end$

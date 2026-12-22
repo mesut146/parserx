@@ -29,6 +29,9 @@ public class CppAst {
     void source() throws IOException {
         sourceWriter.append("#include \"%s.h\"", options.astClass);
         sourceWriter.append("");
+        if (options.namespace != null) {
+            sourceWriter.append("namespace %s {", options.namespace);
+        }
         for (RuleDecl decl : tree.rules) {
             curRule = decl.baseName();
             sourceWriter.append("%s::%s::%s() = default;", options.astClass, decl.baseName(), decl.baseName());
@@ -45,6 +48,9 @@ public class CppAst {
                 }
             }
         }
+        if (options.namespace != null) {
+            sourceWriter.append("}");
+        }
         File file = new File(options.outDir, options.astClass + ".cpp");
         Utils.write(sourceWriter.get(), file);
     }
@@ -58,6 +64,9 @@ public class CppAst {
         astWriter.append("#include <sstream>");
         astWriter.append("#include \"%s.h\"", options.tokenClass);
         astWriter.append("");
+        if (options.namespace != null) {
+            astWriter.append("namespace %s {", options.namespace);
+        }
 
         astWriter.append("class %s{", options.astClass);
         astWriter.append("public:");
@@ -73,6 +82,9 @@ public class CppAst {
         }
         astWriter.down();
         astWriter.append("};");
+        if (options.namespace != null) {
+            astWriter.append("}");
+        }
 
         File file = new File(options.outDir, options.astClass + ".h");
         Utils.write(astWriter.get(), file);

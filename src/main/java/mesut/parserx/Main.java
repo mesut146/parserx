@@ -29,7 +29,7 @@ public class Main {
 
     //options that take a value as the next argument
     static List<String> valueOptions = Arrays.asList(
-            "-input", "-in", "-output", "-out", "-package", "-pkg",
+            "-input", "-in", "-output", "-out", "-package", "-pkg", "-namespace",
             "-lexerClass", "-lexerFunc", "-tokenClass", "-parserClass", "-astClass", "-lang");
 
     static String usageStr = "usage:\n" +
@@ -67,6 +67,7 @@ public class Main {
         File input = null;
         File output = null;
         String pkg = null;
+        String namespace = null;
         String lexerClass = null;
         String lexerFunc = null;
         String tokenClass = null;
@@ -98,6 +99,9 @@ public class Main {
                 dump = true;
             } else if (s.equals("-package") || s.equals("-pkg")) {
                 pkg = args[i + 1];
+                i++;
+            } else if (s.equals("-namespace")) {
+                namespace = args[i + 1];
                 i++;
             } else if (s.equals("-lexerClass")) {
                 lexerClass = args[i + 1];
@@ -173,9 +177,7 @@ public class Main {
                     Tree tree = Tree.makeTree(input);
                     NFA dfa = tree.makeNFA().dfa();
                     if (optimize) {
-                        Minimization.removeDead(dfa);
-                        Minimization.removeUnreachable(dfa);
-                        Minimization.optimize(dfa);
+                        dfa = Minimization.optimize(dfa);
                     }
                     if (output == null) {
                         output = new File(input.getParent(), Utils.noext(input.getName(), ".dfa"));
@@ -239,6 +241,9 @@ public class Main {
                     if (pkg != null) {
                         tree.options.packageName = pkg;
                     }
+                    if (namespace != null) {
+                        tree.options.namespace = namespace;
+                    }
                     if (lexerClass != null) {
                         tree.options.lexerClass = lexerClass;
                     }
@@ -275,6 +280,9 @@ public class Main {
                     }
                     if (pkg != null) {
                         tree.options.packageName = pkg;
+                    }
+                    if (namespace != null) {
+                        tree.options.namespace = namespace;
                     }
                     if (lexerClass != null) {
                         tree.options.lexerClass = lexerClass;
@@ -313,6 +321,9 @@ public class Main {
                     }
                     if (pkg != null) {
                         tree.options.packageName = pkg;
+                    }
+                    if (namespace != null) {
+                        tree.options.namespace = namespace;
                     }
                     if (lexerClass != null) {
                         tree.options.lexerClass = lexerClass;

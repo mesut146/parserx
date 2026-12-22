@@ -2,6 +2,8 @@
 #include <memory>
 #include "$token_class$.h"
 
+$namespace_begin$
+
 $token_class$::$token_class$() = default;
 
 $token_class$::$token_class$(int type) : type(type){}
@@ -17,3 +19,5 @@ std::string $token_class$::toString(){
   std::snprintf(buf.get(), size, format, value.c_str(), name.c_str(), line);
   return std::string(buf.get(), buf.get() + size - 1 );
 }
+
+$namespace_end$

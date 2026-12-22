@@ -6,6 +6,8 @@
 
 #include "$lexer_class$.h"
 
+$namespace_begin$
+
 class $token_stream_class$ {
     $lexer_class$& lexer;
     std::vector<$token_class$*> tokens;
@@ -60,3 +62,5 @@ public:
         pos = 0;
     }
 };
+
+$namespace_end$

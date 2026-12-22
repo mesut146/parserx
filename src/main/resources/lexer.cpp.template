@@ -2,6 +2,8 @@
 #include <iterator>
 #include "$lexer_class$.h"
 
+$namespace_begin$
+
 $lexer_class$::$lexer_class$(std::istream& reader) : reader(reader) {
     init();
 }
@@ -170,3 +172,5 @@ $token_class$* $lexer_class$::$next_token$_normal(){
         }
     }
 }
+
+$namespace_end$

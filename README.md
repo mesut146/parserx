@@ -200,7 +200,7 @@ commands:
 | `-lr1` | generate LR(1) parser |
 | `-lalr1` | generate LALR(1) parser |
 
-common options: `-in <path>` (or input as the last argument), `-out <dir>`, `-package <pkg>`, `-lang [java,cpp]`, `-lexerClass`, `-lexerFunc`, `-tokenClass`, `-parserClass`, `-astClass`, `-dot`, `-dump`, `-test`.
+common options: `-in <path>` (or input as the last argument), `-out <dir>`, `-package <pkg>`, `-namespace <ns>` (c++), `-lang [java,cpp]`, `-lexerClass`, `-lexerFunc`, `-tokenClass`, `-parserClass`, `-astClass`, `-dot`, `-dump`, `-test`.
 
 e.g.
 

@@ -1,13 +1,12 @@
 #pragma once
 
-$namespace_begin$
-
 #include <vector>
 #include <string>
 #include <iostream>
 #include <stdexcept>
 #include "$token_class$.h"
 
+$namespace_begin$
 
 constexpr const wchar_t* cMapPacked = $cMap$;
 //input id -> regex string for error reporting

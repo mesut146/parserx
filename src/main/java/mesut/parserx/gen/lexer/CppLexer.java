@@ -41,8 +41,8 @@ public class CppLexer {
 
     void writeHeader() throws IOException {
         //todo ns
-        header.set("namespace_begin", "");
-        header.set("namespace_end", "");
+        header.set("namespace_begin", namespaceBegin());
+        header.set("namespace_end", namespaceEnd());
         header.set("lexer_class", options.lexerClass);
         header.set("token_class", options.tokenClass);
         header.set("next_token", options.lexerFunction);
@@ -117,6 +117,8 @@ public class CppLexer {
         source.set("lexer_class", options.lexerClass);
         source.set("token_class", options.tokenClass);
         source.set("next_token", options.lexerFunction);
+        source.set("namespace_begin", namespaceBegin());
+        source.set("namespace_end", namespaceEnd());
         writeActions();
         writePrintModes();
         File file = new File(options.outDir, options.lexerClass + ".cpp");
@@ -233,6 +235,8 @@ public class CppLexer {
         File out = new File(options.outDir, options.tokenClass + ".h");
         Template template = new Template("token.h.template");
         template.set("token_class", options.tokenClass);
+        template.set("namespace_begin", namespaceBegin());
+        template.set("namespace_end", namespaceEnd());
         Utils.write(template.toString(), out);
     }
 
@@ -240,6 +244,16 @@ public class CppLexer {
         File out = new File(options.outDir, options.tokenClass + ".cpp");
         Template template = new Template("token.cpp.template");
         template.set("token_class", options.tokenClass);
+        template.set("namespace_begin", namespaceBegin());
+        template.set("namespace_end", namespaceEnd());
         Utils.write(template.toString(), out);
+    }
+
+    String namespaceBegin() {
+        return options.namespace == null ? "" : "namespace " + options.namespace + " {";
+    }
+
+    String namespaceEnd() {
+        return options.namespace == null ? "" : "}";
     }
 }

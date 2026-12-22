@@ -21,14 +21,21 @@ import java.io.IOException;
 
 public class LexerGenTest {
 
+    //skip dfa minimization here, it is covered by other tests
+    static Tree makeTree(String name) throws IOException {
+        Tree tree = Env.tree(name);
+        tree.options.minimize = false;
+        return tree;
+    }
+
     @Test
     public void orTest() throws Exception {
-        RealTest.check(Env.tree("lexer/or.g"), "abac");
+        RealTest.check(makeTree("lexer/or.g"), "abac");
     }
 
     @Test
     public void regexTest() throws Exception {
-        RealTest.check(Env.tree("lexer/regex.g"), "a ab c cdd e eee");
+        RealTest.check(makeTree("lexer/regex.g"), "a ab c cdd e eee");
     }
 
     @Test
@@ -61,7 +68,7 @@ public class LexerGenTest {
 
     @Test
     public void cppTarget() throws IOException {
-        Tree tree = Env.tree("lexer/skip.g");
+        Tree tree = makeTree("lexer/skip.g");
         tree.options.outDir = Env.dotDir().getAbsolutePath() + "/cpp";
         LexerGenerator.gen(tree, Lang.CPP);
         Runtime.getRuntime().exec("g++ -shared -fPIC -o l.so Lexer.cpp Token.cpp", null, new File(tree.options.outDir));
@@ -79,39 +86,39 @@ public class LexerGenTest {
 
     @Test
     public void real() throws Exception {
-        Tree tree = Env.tree("str.g");
+        Tree tree = makeTree("str.g");
         RealTest.check(tree, "\"\"a");
     }
 
     @Test
     public void skip() throws Exception {
-        Tree tree = Env.tree("lexer/skip.g");
+        Tree tree = makeTree("lexer/skip.g");
         RealTest.check(tree, "abc0 cde  aa\nab\rmn");
     }
 
     @Test
     public void more() throws Exception {
-        Tree tree = Env.tree("lexer/more.g");
+        Tree tree = makeTree("lexer/more.g");
         RealTest.check(tree, "abac");
     }
 
     @Test
     public void line() throws Exception {
-        Tree tree = Env.tree("lexer/skip.g");
+        Tree tree = makeTree("lexer/skip.g");
         RealTest.check(tree, "l1\rl2l2\nl3l3\r\nl4l4");
     }
 
     @Test
     public void javaLexer() throws Exception {
-        Tree tree = Env.tree("java/JavaLexer.g");
+        Tree tree = makeTree("java/JavaLexer.g");
         RealTest.check(tree, true, Env.getResFile("java/a.java.res").getAbsolutePath());
     }
 
     @Test
     public void dot() throws Exception {
-        //Tree tree = Env.tree("str.g");
-        //Tree tree = Env.tree("lexer/after.g");
-        Tree tree = Env.tree("lexer/regex.g");
+        //Tree tree = makeTree("str.g");
+        //Tree tree = makeTree("lexer/after.g");
+        Tree tree = makeTree("lexer/regex.g");
         File dot = Utils.noext(tree,".dot");
         tree.makeNFA().dfa().dot(dot);
         Utils.runDot(dot);
@@ -120,7 +127,7 @@ public class LexerGenTest {
 
     @Test
     public void generateLexer() throws Exception {
-        Tree tree = Env.tree("str.g");
+        Tree tree = makeTree("str.g");
         Options options = new Options();
         options.outDir = Env.dotDir().getAbsolutePath();
         tree.options = options;
@@ -155,7 +162,7 @@ public class LexerGenTest {
     public void action() throws Exception {
         //var tree = Tree.makeTree(new File("./src/main/grammar/parserx.g"));
         //dots(tree);
-        RealTest.check(Env.tree("lexer/action.g"), "abac");
+        RealTest.check(makeTree("lexer/action.g"), "abac");
         //RealTest.check(tree, "@{code;asd}}{@}}@");
         //tree.options.outDir = Env.dotDir().getAbsolutePath();
         //LexerGenerator.gen(tree, Lang.JAVA);
@@ -163,18 +170,18 @@ public class LexerGenTest {
 
     @Test
     public void members() throws Exception {
-        var tree = Env.tree("lexer/member.g");
+        var tree = makeTree("lexer/member.g");
         RealTest.check(tree, "a");
     }
 
     @Test
     public void act() throws Exception {
-        var tree = Env.tree("lexer/action.g");
+        var tree = makeTree("lexer/action.g");
         RealTest.check(tree, "abac");
     }
 
     @Test
     public void unicode() throws Exception {
-        RealTest.check(Env.tree("lexer/reg.g"), "[^a-Za-zA-Z0-9]", "[_\n[\\]^-]", "[\\u0000\\u0011-\\u0022]", "[ç]");
+        RealTest.check(makeTree("lexer/reg.g"), "[^a-Za-zA-Z0-9]", "[_\n[\\]^-]", "[\\u0000\\u0011-\\u0022]", "[ç]");
     }
 }

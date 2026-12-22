@@ -1,5 +1,6 @@
 package mesut.parserx.gen.lexer;
 
+import mesut.parserx.dfa.Minimization;
 import mesut.parserx.dfa.NFA;
 import mesut.parserx.gen.Lang;
 import mesut.parserx.gen.lr.IdMap;
@@ -75,7 +76,9 @@ public class LexerGenerator {
 
     public void generate() throws IOException {
         dfa = tree.makeNFA().dfa();
-        //dfa = Minimization.optimize(this.dfa);
+        if (tree.options.minimize) {
+            dfa = Minimization.optimize(this.dfa);
+        }
         nameAndId();
         skipList();
         modes();

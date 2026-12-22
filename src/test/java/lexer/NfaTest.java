@@ -72,15 +72,49 @@ public class NfaTest {
     }
 
 
+    static String run(NFA nfa, String input) {
+        var state = nfa.initialState;
+        for (char ch : input.toCharArray()) {
+            Integer id = null;
+            for (var e : nfa.getAlphabet().map.entrySet()) {
+                var node = e.getKey();
+                if (node.isString() && node.asString().value.equals(String.valueOf(ch))) {
+                    id = e.getValue();
+                    break;
+                }
+                if (node.isRange() && ch >= node.asRange().start && ch <= node.asRange().end) {
+                    id = e.getValue();
+                    break;
+                }
+            }
+            if (id == null) return "no";
+            var target = nfa.getTarget(state, id);
+            if (target == null) return "no";
+            state = target;
+        }
+        return state.accepting ? "acc:" + state.name : "no";
+    }
+
     @Test
-    @Ignore
     public void hopcroft() throws Exception {
         NFA dfa = NFA.read(Env.getResFile("fsm/dfa2.dfa"));
-        //Minimization.removeUnreachable(dfa);
-        //dfa = Minimization.optimize(dfa);
-        dfa = Minimization.Hopcroft(dfa);
+        NFA min = Minimization.Hopcroft(dfa);
         dfa.dump();
-        dfa.dot(Env.dotFile("dfa1"));
+        min.dump();
+        min.dot(Env.dotFile("dfa1"));
+
+        //same language and same token names for every input up to len 6
+        for (int len = 0; len <= 6; len++) {
+            for (int i = 0; i < (1 << len); i++) {
+                var sb = new StringBuilder();
+                for (int j = 0; j < len; j++) {
+                    sb.append(((i >> j) & 1) == 0 ? '0' : '1');
+                }
+                var input = sb.toString();
+                Assert.assertEquals("input: " + input, run(dfa, input), run(min, input));
+            }
+        }
+        Assert.assertTrue(min.lastState <= dfa.lastState);
     }
 
     @Test

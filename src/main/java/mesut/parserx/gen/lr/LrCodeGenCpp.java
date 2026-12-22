@@ -53,6 +53,9 @@ public class LrCodeGenCpp {
         h.append("#include \"%s.h\"", options.lexerClass);
         h.append("#include \"Node.h\"");
         h.append("");
+        if (options.namespace != null) {
+            h.append("namespace %s {", options.namespace);
+        }
         h.append("class %s {", options.parserClass);
         h.append("%s& lexer;", options.lexerClass);
         h.append("std::stack<Node*> stack;");
@@ -67,12 +70,18 @@ public class LrCodeGenCpp {
         h.append("Node* parse();");
         h.down();
         h.append("};");
+        if (options.namespace != null) {
+            h.append("}");
+        }
     }
 
     void writeSource() {
         cpp.append("#include \"%s.h\"", options.parserClass);
         cpp.append("#include <stdexcept>");
         cpp.append("");
+        if (options.namespace != null) {
+            cpp.append("namespace %s {", options.namespace);
+        }
         cpp.append("static const int table_data[] = {%s};", join(tableData()));
         cpp.append("");
         cpp.append("static const int rhs_sizes[] = {%s};", join(rhsSizes()));
@@ -186,6 +195,9 @@ public class LrCodeGenCpp {
         cpp.append("}");
         cpp.append("}");
         cpp.append("}");
+        if (options.namespace != null) {
+            cpp.append("}");
+        }
     }
 
     List<Integer> tableData() {
@@ -326,6 +338,9 @@ public class LrCodeGenCpp {
         w.append("#include <sstream>");
         w.append("#include \"%s.h\"", options.tokenClass);
         w.append("");
+        if (options.namespace != null) {
+            w.append("namespace %s {", options.namespace);
+        }
         w.append("//a token or a rule");
         w.append("class Node {");
         w.append("public:");
@@ -363,6 +378,9 @@ public class LrCodeGenCpp {
         w.append("}");
         w.down();
         w.append("};");
+        if (options.namespace != null) {
+            w.append("}");
+        }
         Utils.write(w.get(), new File(options.outDir, "Node.h"));
     }
 
@@ -370,6 +388,9 @@ public class LrCodeGenCpp {
         var w = new CodeWriter(true);
         w.append("#pragma once");
         w.append("");
+        if (options.namespace != null) {
+            w.append("namespace %s {", options.namespace);
+        }
         w.append("namespace Symbols {");
         for (int id = 0; id <= idMap.lastId; id++) {
             var name = idMap.getName(id);
@@ -377,6 +398,9 @@ public class LrCodeGenCpp {
             w.append("constexpr int %s = %d;", id == 0 ? "EOF_" : name.name, id);
         }
         w.append("}");
+        if (options.namespace != null) {
+            w.append("}");
+        }
         Utils.write(w.get(), new File(options.outDir, "Symbols.h"));
     }
 }

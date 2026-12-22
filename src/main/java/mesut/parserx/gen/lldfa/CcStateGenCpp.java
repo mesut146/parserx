@@ -55,6 +55,12 @@ public class CcStateGenCpp {
         }
         h.down();
         h.append("};");
+        if (options.namespace != null) {
+            h.append("}");
+        }
+        if (options.namespace != null) {
+            cpp.append("}");
+        }
         Utils.write(h.get(), new File(options.outDir, parserClass + ".h"));
         Utils.write(cpp.get(), new File(options.outDir, parserClass + ".cpp"));
     }
@@ -63,6 +69,9 @@ public class CcStateGenCpp {
         var w = new CodeWriter(true);
         w.append("#pragma once");
         w.append("");
+        if (options.namespace != null) {
+            w.append("namespace %s {", options.namespace);
+        }
         w.append("namespace Tokens {");
         for (int id = 0; id <= idMap.lastTokenId; id++) {
             var name = idMap.getName(id);
@@ -70,6 +79,9 @@ public class CcStateGenCpp {
             w.append("constexpr int %s = %d;", tokenName, id);
         }
         w.append("}");
+        if (options.namespace != null) {
+            w.append("}");
+        }
         Utils.write(w.get(), new File(options.outDir, "Tokens.h"));
     }
 
@@ -79,6 +91,8 @@ public class CcStateGenCpp {
         temp.set("lexer_function", options.lexerFunction);
         temp.set("token_class", options.tokenClass);
         temp.set("token_stream_class", TOKEN_STREAM);
+        temp.set("namespace_begin", options.namespace == null ? "" : "namespace " + options.namespace + " {");
+        temp.set("namespace_end", options.namespace == null ? "" : "}");
         Utils.write(temp.toString(), new File(options.outDir, TOKEN_STREAM + ".h"));
     }
 
@@ -92,6 +106,9 @@ public class CcStateGenCpp {
         h.append("#include \"Tokens.h\"");
         h.append("#include \"%s.h\"", options.astClass);
         h.append("");
+        if (options.namespace != null) {
+            h.append("namespace %s {", options.namespace);
+        }
         h.append("class %s {", parserClass);
         h.append("%s ts;", TOKEN_STREAM);
         h.append("static std::vector<std::vector<std::vector<int>>> trans;");
@@ -164,6 +181,9 @@ public class CcStateGenCpp {
         cpp.append("#include \"%s.h\"", parserClass);
         cpp.append("#include <stdexcept>");
         cpp.append("");
+        if (options.namespace != null) {
+            cpp.append("namespace %s {", options.namespace);
+        }
         cpp.append("static const int trans_data[] = {%s};", join(data));
         cpp.append("");
         cpp.append("std::vector<std::vector<std::vector<int>>> %s::trans;", parserClass);
