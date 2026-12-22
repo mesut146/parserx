@@ -172,6 +172,11 @@ public class FirstSet extends BaseVisitor<Void, Void> {
             }
             if (rules.add(name)) {//prevents recursion
                 var decl = tree.getRule(name);
+                if (decl == null) {
+                    //token without the flag or a rule generated during a transformation
+                    //(e.g. the epsilon trimmer's _noe variants): cannot be empty
+                    return false;
+                }
                 if (decl.rhs.accept(this, arg)) {
                     cache.put(name, true);
                     return true;

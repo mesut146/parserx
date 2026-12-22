@@ -73,7 +73,7 @@ public class ItemSet extends ItemSetBase<Item> {
             for (var gti : gt.all) {
                 for (int i = gti.dotPos; i < gti.rhs.size(); i++) {
                     if (i > gti.dotPos && !FirstSet.canBeEmpty(gti.getNode(i - 1), tree)) break;
-                    if (gti.getNode(i) instanceof Factored) continue;
+                    if (gti.getNode(i).isEpsilon()) continue;
                     var sym = sym(gti.getNode(i));
                     if (!sym.equals(it.rule.ref)) continue;
                     int newPos = gti.getNode(i).isStar() ? i : i + 1;
@@ -137,7 +137,7 @@ public class ItemSet extends ItemSetBase<Item> {
 
     boolean isFactor(Item item, int i, boolean checkConsecutive) {
         var node = item.getNode(i);
-        if (node instanceof Factored) return false;
+        if (node.isEpsilon()) return false;
         var sym = sym(node);
         if (checkConsecutive) {
             //check two consecutive syms have common
@@ -145,7 +145,7 @@ public class ItemSet extends ItemSetBase<Item> {
                 if (i == j) continue;
                 if (j > item.dotPos && !FirstSet.canBeEmpty(item.getNode(j - 1), tree)) break;
                 var next = item.getNode(j);
-                if (next instanceof Factored) continue;
+                if (next.isEpsilon()) continue;
                 if (common(sym, sym(next))) {
                     return true;
                 }
@@ -155,7 +155,7 @@ public class ItemSet extends ItemSetBase<Item> {
         for (var it : all) {
             if (it == item) continue;
             for (var s : it.getSyms(tree)) {
-                if (s.getKey() instanceof Factored) continue;
+                if (s.getKey().isEpsilon()) continue;
                 //todo if closured item is factor, child item incorrectly becomes non-factor
                 if (sym(s.getKey()).equals(sym)) {
                     return true;
@@ -171,7 +171,7 @@ public class ItemSet extends ItemSetBase<Item> {
             for (int i = item.dotPos; i < item.rhs.size(); i++) {
                 if (i > item.dotPos && !FirstSet.canBeEmpty(item.getNode(i - 1), tree)) break;
                 var node = item.getNode(i);
-                if (node instanceof Factored) continue;
+                if (node.isEpsilon()) continue;
                 res.add(sym(node));
             }
         }
@@ -183,7 +183,7 @@ public class ItemSet extends ItemSetBase<Item> {
             for (int i = item.dotPos; i < item.rhs.size(); i++) {
                 if (i > item.dotPos && !FirstSet.canBeEmpty(item.getNode(i - 1), tree)) break;
                 var node = item.getNode(i);
-                if (node instanceof Factored) continue;
+                if (node.isEpsilon()) continue;
                 var sym = sym(node);
                 if (sym.isToken) continue;
                 item.closured[i] = true;
@@ -195,7 +195,7 @@ public class ItemSet extends ItemSetBase<Item> {
             for (int i = item.dotPos; i < item.rhs.size(); i++) {
                 if (i > item.dotPos && !FirstSet.canBeEmpty(item.getNode(i - 1), tree)) break;
                 var node = item.getNode(i);
-                if (node instanceof Factored) continue;
+                if (node.isEpsilon()) continue;
                 var sym = sym(node);
                 if (sym.isToken) continue;
                 //check two consecutive syms have common
@@ -203,6 +203,7 @@ public class ItemSet extends ItemSetBase<Item> {
                     if (i == j) continue;
                     if (j > item.dotPos && !FirstSet.canBeEmpty(item.getNode(j - 1), tree)) break;
                     var next = item.getNode(j);
+                    if (next.isEpsilon()) continue;
                     if (commonNoSame(sym, sym(next))) {
                         item.closured[i] = true;
                         closure(sym, i, item);

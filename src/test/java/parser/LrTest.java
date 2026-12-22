@@ -152,6 +152,21 @@ public class LrTest {
     }
 
     @Test
+    public void lalrGrammar() throws Exception {
+        //classic LR(1) grammar (E: A A; A: a A | b)
+        Builder.tree("lr1/lalr.g")
+                .input("bb", null)
+                .input("abab", null)
+                .input("aabb", null)
+                .lr(LrType.LR1);
+        Builder.tree("lr1/lalr.g")
+                .input("bb", null)
+                .input("abab", null)
+                .input("aabb", null)
+                .lr(LrType.IELR);
+    }
+
+    @Test
     public void ielr() throws Exception {
         //lr1.g is LR(1) but not LALR(1), ielr must parse it like LR(1)
         Builder.tree("lr1/lr1.g")

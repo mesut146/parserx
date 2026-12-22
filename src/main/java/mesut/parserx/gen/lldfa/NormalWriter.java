@@ -16,16 +16,36 @@ public class NormalWriter extends BaseVisitor<Void, Void> {
         this.tree = tree;
     }
 
+    //alternative that consumes nothing
+    boolean isEpsilonAlt(Node node) {
+        return FirstSet.tokens(node, tree).isEmpty() && FirstSet.canBeEmpty(node, tree);
+    }
+
     @Override
     public Void visitOr(Or or, Void arg) {
-        int id = 1;
+        boolean first = true;
+        boolean terminated = false;
         for (var ch : or) {
-            w.append("%sif(%s){", id > 1 ? "else " : "", ParserUtils.loopExpr(FirstSet.tokens(ch, tree), "ts.la.type"));
+            if (isEpsilonAlt(ch)) {
+                if (first) {
+                    //epsilon matches anything, rest is unreachable
+                    ch.accept(this, arg);
+                } else {
+                    w.append("else {");
+                    ch.accept(this, arg);
+                    w.append("}");
+                }
+                terminated = true;
+                break;
+            }
+            w.append("%sif(%s){", first ? "" : "else ", ParserUtils.loopExpr(FirstSet.tokens(ch, tree), "ts.la.type"));
             ch.accept(this, arg);
             w.append("}");
-            id++;
+            first = false;
         }
-        w.append("else throw new RuntimeException(\"expecting one of %s got: \"+ts.la);", FirstSet.tokens(or, tree));
+        if (!terminated) {
+            w.append("else throw new RuntimeException(\"expecting one of %s got: \"+ts.la);", FirstSet.tokens(or, tree));
+        }
         return null;
     }
 

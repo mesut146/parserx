@@ -86,7 +86,7 @@ public class AstGen extends BaseVisitor<Void, Void> {
     String altVar(Node ch) {
         if (ch.isName()) {
             return ch.asName().name;
-        } else if (ch.isSequence() && ch.asSequence().size() == 1) {
+        } else if (ch.isSequence() && ch.asSequence().size() == 1 && !ch.asSequence().get(0).isEpsilon()) {
             return ItemSet.sym(ch.asSequence().get(0)).name;
         } else {
             return ch.astInfo.nodeType.name.toLowerCase();

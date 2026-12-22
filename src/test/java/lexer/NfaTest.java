@@ -55,6 +55,16 @@ public class NfaTest {
 
 
     @Test
+    public void endNfa() throws Exception {
+        //nfa with named final states used by lexer actions
+        NFA nfa = NFA.read(Env.getResFile("lexer/end.nfa"));
+        Assert.assertTrue(nfa.getState(4).accepting);
+        Assert.assertEquals("END", nfa.getState(4).name);
+        Assert.assertTrue(nfa.getState(1).accepting);
+        Assert.assertEquals("ACTION", nfa.getState(1).name);
+    }
+
+    @Test
     public void lineComment() throws IOException {
         NFA nfa = NFA.read("start=0\nfinal=2\n0->1,/\n1->2,/\n2->2,[^\\n]");
         Node node = new RegexBuilder(nfa).buildRegex();

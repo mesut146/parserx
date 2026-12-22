@@ -320,7 +320,7 @@ public class LLDfaBuilder {
                     if (item.closured[i]) continue;
 
                     var node = item.getNode(i);
-                    if (node instanceof Factored) continue;
+                    if (node.isEpsilon()) continue;
                     var sym = (Node) ItemSet.sym(node.copy());
                     int newPos = node.isStar() ? i : i + 1;
                     if (curSet.isFactor(item, i, true)) {

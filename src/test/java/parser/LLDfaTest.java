@@ -54,6 +54,36 @@ public class LLDfaTest {
 
 
     @Test
+    public void extras() throws Exception {
+        //regression grammars without a dedicated test: they must build and parse
+        //greedy-loop*, greedy/rec need the greedy normalizer which is not part of this path yet
+        Builder.tree("factor/eps.g")
+                .rule("B").input("aa", null).input("ab", null).check();
+        Builder.tree("greedy/b.g")
+                .rule("E").input("caba", null).check();
+        Builder.tree("lldfa/len2.g")
+                .rule("E").input("x", null).input("abx", null).input("y", null)
+                .input("aby", null).input("daby", null).input("ababy", null).check();
+        Builder.tree("lldfa/right-indirect.g")
+                .rule("A").input("b", null).input("ad", null).input("acb", null).input("acad", null).check();
+        Builder.tree("lldfa/rr.g")
+                .rule("E").input("akhx", null).input("aqx", null).input("bkhy", null).input("bny", null).check();
+        Builder.tree("lldfa/rr1.g")
+                .rule("E").input("amx", null).input("bny", null).check();
+        Builder.tree("lldfa/rr2.g")
+                .rule("E").input("xakx", null).input("ybky", null).input("xay", null).input("yax", null).check();
+        Builder.tree("lldfa/rr-loop-rec.g")
+                .rule("E").input("ax", null).input("aby", null).input("az", null).input("aaaz", null).check();
+        Builder.tree("lldfa/rr-loop-deep1.g")
+                .rule("E").input("x", null).input("acx", null).input("bdx", null).input("aby", null).check();
+        Builder.tree("lldfa/rr-loop-deep2.g")
+                .rule("E").input("abx", null).input("cdx", null).input("aby", null).input("cdy", null)
+                .input("abcdx", null).check();
+        Builder.tree("model.g")
+                .rule("A").input("aaba", null).input("aabaa", null).input("bbcaba", null).check();
+    }
+
+    @Test
     public void ambiguity() throws IOException {
         var ambiguous = Env.tree("lldfa/ambiguous.g");
         new Normalizer(ambiguous).normalize();
