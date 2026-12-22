@@ -39,7 +39,7 @@ public class IelrMinimizer {
         classes = new ArrayList<>();
         var map = new HashMap<String, Integer>();
         for (int i = 0; i < states.size(); i++) {
-            var key = coreKey(states.get(i));
+            var key = LrDFAGen.coreKey(states.get(i));
             var id = map.get(key);
             if (id == null) {
                 id = classes.size();
@@ -49,17 +49,6 @@ public class IelrMinimizer {
             classes.get(id).add(states.get(i));
             classOf[i] = id;
         }
-    }
-
-    //kernel without lookaheads identifies an LR(0) core
-    //rule index is not unique (the synthetic start rule shares index 0), so use ref + alt
-    String coreKey(LrItemSet set) {
-        var list = new ArrayList<String>();
-        for (var item : set.kernel) {
-            list.add(item.rule.ref + "#" + item.rule.which + ":" + item.dotPos);
-        }
-        Collections.sort(list);
-        return String.join(",", list);
     }
 
     boolean step() {

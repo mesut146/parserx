@@ -31,6 +31,8 @@ public class LrDFAGen {
     LrItem first;
     ConflictResolver conflictResolver;
     Queue<LrItemSet> queue = new LinkedList<>();//itemsets
+    //core key -> states, avoids scanning all states for every goto
+    Map<String, List<LrItemSet>> coreIndex = new HashMap<>();
 
     public LrDFAGen(Tree tree, LrType type) {
         this.tree = tree;
@@ -97,6 +99,22 @@ public class LrDFAGen {
     public void addSet(LrItemSet set) {
         set.stateId = ++lastId;
         itemSets.add(set);
+        coreIndex.computeIfAbsent(coreKey(set), k -> new ArrayList<>()).add(set);
+    }
+
+    //kernel without lookaheads identifies an LR(0) core
+    //rule index is not unique (the synthetic start rule shares index 0), so use ref + alt
+    public static String coreKey(Collection<LrItem> items) {
+        var list = new ArrayList<String>();
+        for (var item : items) {
+            list.add(item.rule.ref + "#" + item.rule.which + ":" + item.dotPos);
+        }
+        Collections.sort(list);
+        return String.join(",", list);
+    }
+
+    public static String coreKey(LrItemSet set) {
+        return coreKey(set.kernel);
     }
 
     public void generate() {
@@ -196,8 +214,25 @@ public class LrDFAGen {
 
 
     LrItemSet findSimilar(List<LrItem> target) {
-        return ItemSetBase.findSimilar(target, itemSets,
-                (i1, i2) -> type == LrType.LR1 ? i1.equals(i2) : i1.isSame(i2));
+        var candidates = coreIndex.get(coreKey(target));
+        if (candidates == null) return null;
+        ItemSetBase.sort(target);
+        for (var set : candidates) {
+            if (target.size() != set.kernel.size()) continue;
+            var other = new ArrayList<>(set.kernel);
+            ItemSetBase.sort(other);
+            var same = true;
+            for (int i = 0; i < target.size(); i++) {
+                var c = type == LrType.LR1 && target.get(i).equals(other.get(i)) ||
+                        type != LrType.LR1 && target.get(i).isSame(other.get(i));
+                if (!c) {
+                    same = false;
+                    break;
+                }
+            }
+            if (same) return set;
+        }
+        return null;
     }
 
     void doMerge(LrItem item, LrItemSet set) {
