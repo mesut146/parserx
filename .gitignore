@@ -6,4 +6,5 @@
 /.idea
 /**/*.dot
 /**/*.png
+/tmp
 /dots
