@@ -2,6 +2,7 @@ package mesut.parserx.gen.transform;
 
 import mesut.parserx.gen.FirstSet;
 import mesut.parserx.gen.Helper;
+import mesut.parserx.gen.ast.AstGen;
 import mesut.parserx.nodes.*;
 
 import java.util.ArrayList;
@@ -19,28 +20,47 @@ public class Puller extends BaseVisitor<Puller.PullInfo, Name> {
         this.tree = tree;
     }
 
+    //unique parameter name for a pulled factor
+    String argName(Name sym) {
+        return sym.astInfo.varName != null ? sym.astInfo.varName : sym.name;
+    }
+
     @Override
     public PullInfo visitName(Name name, Name sym) {
         var info = new PullInfo();
         if (name.isToken) {
-            info.one = new Factored(name.copy(), sym.name);
+            info.one = new Factored(name.copy(), argName(sym));
             return info;
+        }
+        var decl = tree.getRule(name);
+        if (decl == null) {
+            throw new RuntimeException("rule not found: " + name);
         }
         Name zeroName = tree.getFactorZero(name, sym);
         Name oneName = tree.getFactorOne(name, new Parameter(tree.getType(sym), "arg"));
-        info.one = oneName;
 
-        //check if already pulled before
-        if (tree.getRule(oneName) != null) {
-            if (tree.getRule(zeroName) != null) {
-                info.zero = zeroName;
-            }
-            return info;
+        Name symArg = sym.copy();
+
+        Name oneRef = oneName.copy();
+        oneRef.args2.clear();
+        for (var arg : decl.ref.args2) {
+            oneRef.args2.add(arg.copy());
+        }
+        oneRef.args2.add(new Parameter(tree.getType(symArg), argName(sym)));
+
+        Name zeroRef = zeroName.copy();
+        zeroRef.args2.clear();
+        for (var arg : decl.ref.args2) {
+            zeroRef.args2.add(arg.copy());
         }
 
-        var decl = tree.getRule(name);
-        if (FactorHelper.hasZero(decl.rhs, sym, tree)) {
-            info.zero = zeroName;
+        //check if already pulled before, names carry args
+        if (tree.getRule(oneRef) != null) {
+            info.one = oneRef.copy();
+            if (tree.getRule(zeroRef) != null) {
+                info.zero = zeroRef.copy();
+            }
+            return info;
         }
 
         var key = name.name + "-" + sym;
@@ -57,33 +77,28 @@ public class Puller extends BaseVisitor<Puller.PullInfo, Name> {
             cache.put(key, info);
         }
 
-        Name symArg = sym.copy();
-
-        Name oneRef = oneName.copy();
-        oneRef.args2.clear();
-        for (var arg : decl.ref.args2) {
-            oneRef.args2.add(arg.copy());
-        }
-        oneRef.args2.add(new Parameter(tree.getType(symArg), "arg"));
-
-        Name zeroRef = zeroName.copy();
-        zeroRef.args2.clear();
-        for (var arg : decl.ref.args2) {
-            zeroRef.args2.add(arg.copy());
-        }
-
         var tmp = decl.rhs.copy().accept(this, symArg);
 
+        //new rules get fresh ast info, it is derived later from their own context
+        AstGen.resetAst(tmp.one);
+        if (tmp.zero != null) {
+            AstGen.resetAst(tmp.zero);
+        }
         var oneDecl = new RuleDecl(oneRef.copy(), tmp.one);
         oneDecl.retType = decl.retType;
+        //parser codegen reads parameterList, not ref args
+        oneDecl.parameterList.addAll(oneRef.args2);
         tree.addRuleBelow(oneDecl, decl);
         declSet.add(oneDecl);
+        info.one = oneRef.copy();
 
         if (tmp.zero != null) {
             var zeroDecl = new RuleDecl(zeroRef.copy(), tmp.zero);
             zeroDecl.retType = decl.retType;
+            zeroDecl.parameterList.addAll(zeroRef.args2);
             tree.addRuleBelow(zeroDecl, decl);
             declSet.add(zeroDecl);
+            info.zero = zeroRef.copy();
         }
         return info;
     }

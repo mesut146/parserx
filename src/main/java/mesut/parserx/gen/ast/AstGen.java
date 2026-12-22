@@ -1,6 +1,7 @@
 package mesut.parserx.gen.ast;
 
 import mesut.parserx.gen.Lang;
+import mesut.parserx.gen.AstInfo;
 import mesut.parserx.gen.lldfa.ItemSet;
 import mesut.parserx.gen.lldfa.Type;
 import mesut.parserx.nodes.*;
@@ -30,6 +31,20 @@ public class AstGen extends BaseVisitor<Void, Void> {
         }
     }
 
+    //clear context dependent info so it is derived again for a new rule
+    public static void resetAst(Node node) {
+        node.astInfo = new AstInfo();
+        if (node.isSequence()) {
+            for (var ch : node.asSequence()) resetAst(ch);
+        } else if (node.isOr()) {
+            for (var ch : node.asOr()) resetAst(ch);
+        } else if (node.isGroup()) {
+            resetAst(node.asGroup().node);
+        } else if (node.isRegex()) {
+            resetAst(node.asRegex().node);
+        }
+    }
+
     public void gen() {
         for (var decl : tree.rules) {
             //decl.retType = new Type(tree.options.astClass, Utils.camel(decl.baseName()) + tree.options.nodeSuffix);
@@ -54,6 +69,15 @@ public class AstGen extends BaseVisitor<Void, Void> {
             outerCls = ch.astInfo.altType;
             ch.accept(this, null);
         }
+        return null;
+    }
+
+    @Override
+    public Void visitFactored(Factored factored, Void arg) {
+        //a factor argument placeholder behaves like a name
+        factored.astInfo.outerVar = outer;
+        factored.astInfo.varName = getVarName(factored.original);
+        factored.astInfo.nodeType = new Type(factored.original.isToken ? tree.options.tokenClass : factored.original.name);
         return null;
     }
 

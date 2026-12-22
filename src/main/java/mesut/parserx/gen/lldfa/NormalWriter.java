@@ -97,7 +97,8 @@ public class NormalWriter extends BaseVisitor<Void, Void> {
         if (name.isToken) {
             rhs = String.format("ts.consume(%s.%s, \"%s\")", ParserUtils.tokens, name.name, name.name);
         } else {
-            rhs = name.name + "()";
+            var args = name.args2.stream().map(param -> param.name).collect(java.util.stream.Collectors.joining(", "));
+            rhs = name.name + "(" + args + ")";
         }
         if (name.astInfo.isInLoop) {
             w.append("%s.%s.add(%s);", outer, name.astInfo.varName, rhs);

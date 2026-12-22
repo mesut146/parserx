@@ -72,6 +72,12 @@ public class JavaAst extends BaseVisitor<Void, Void> {
     }
 
     @Override
+    public Void visitFactored(Factored factored, Void arg) {
+        w.append("public %s %s;", factored.astInfo.nodeType, factored.astInfo.varName);
+        return null;
+    }
+
+    @Override
     public Void visitRegex(Regex regex, Void arg) {
         if (regex.isOptional()) {
             regex.node.accept(this, arg);
@@ -138,6 +144,12 @@ public class JavaAst extends BaseVisitor<Void, Void> {
                 res = String.format("sb.append(%s.toString());", expr);
             }
             w.append("%s", res);
+        }
+
+        @Override
+        public Void visitFactored(Factored factored, Void arg) {
+            printer(factored.astInfo.varName, factored.original.isToken);
+            return null;
         }
 
         @Override

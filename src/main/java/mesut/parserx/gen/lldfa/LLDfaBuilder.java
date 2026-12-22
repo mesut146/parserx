@@ -346,7 +346,10 @@ public class LLDfaBuilder {
         var targetSet = new ItemSet(treeInfo);
         targetSet.noClosure = true;
         targetSet.alreadyGenReduces = true;
-        targetSet.which = Optional.of(findAltEarly(item));
+        var alt = findAltEarly(item);
+        if (alt != -1) {
+            targetSet.which = Optional.of(alt);
+        }
 //        if (item.first) {
 //            var target = new Item(item, item.rhs.size());
 //            targetSet.addItem(target);
@@ -373,6 +376,10 @@ public class LLDfaBuilder {
                 return cur.rule.which.get();
             }
             if (cur.prev.isEmpty()) {
+                if (cur.parents.isEmpty()) {
+                    //no alternative info on this path
+                    return -1;
+                }
                 cur = cur.parents.get(0);
             } else {
                 cur = cur.prev.iterator().next();

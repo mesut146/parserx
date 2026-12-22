@@ -138,7 +138,14 @@ public class CppAst {
     }
 
     void getPrint(Node node, CodeWriter c) {
-        if (node.isName()) {
+        if (node instanceof Factored) {
+            var factored = (Factored) node;
+            if (factored.original.isToken) {
+                c.append("sb << \"'\" << %s->value << \"'\";", factored.astInfo.varName);
+            } else {
+                c.append("sb << %s->toString();", factored.astInfo.varName);
+            }
+        } else if (node.isName()) {
             Name name = node.asName();
             if (name.isToken) {
                 c.append("sb << \"'\" << %s->value << \"'\";", node.astInfo.varName);
@@ -220,6 +227,9 @@ public class CppAst {
             for (Node ch : node.asSequence()) {
                 model(ch, outerCls, outerVar, parent);
             }
+        } else if (node instanceof Factored) {
+            var factored = (Factored) node;
+            parent.append("%s* %s;", factored.original.isToken ? options.tokenClass : factored.original.name, factored.astInfo.varName);
         } else if (node.isName()) {
             node.astInfo.outerVar = outerVar;
             Name name = node.asName();
