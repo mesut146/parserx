@@ -2,7 +2,7 @@ package mesut.parserx.nodes;
 
 import mesut.parserx.gen.lldfa.RecursionHandler;
 import mesut.parserx.gen.AstType;
-import mesut.parserx.gen.lr.TreeInfo;
+import mesut.parserx.gen.TreeInfo;
 import mesut.parserx.utils.Debug;
 
 import java.util.ArrayList;

@@ -142,15 +142,25 @@ public class Tree {
 
     public void addRule(RuleDecl rule) {
         checkRule(rule);
-        rule.index = rules.size();
         rules.add(rule);
+        reindexRules();
     }
 
     public void addRuleBelow(RuleDecl rule, RuleDecl prev) {
         checkRule(rule);
         int pos = rules.indexOf(prev);
+        if (pos == -1) {
+            throw new RuntimeException("rule not found: " + prev);
+        }
         rules.add(pos + 1, rule);
-        rule.index = rules.size();
+        reindexRules();
+    }
+
+    //rule index must match its position in the rule list
+    public void reindexRules() {
+        for (int i = 0; i < rules.size(); i++) {
+            rules.get(i).index = i;
+        }
     }
 
     //is it safe to use name

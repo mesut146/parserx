@@ -3,7 +3,7 @@ package mesut.parserx.gen.lexer;
 import mesut.parserx.dfa.Minimization;
 import mesut.parserx.dfa.NFA;
 import mesut.parserx.gen.Lang;
-import mesut.parserx.gen.lr.IdMap;
+import mesut.parserx.gen.IdMap;
 import mesut.parserx.nodes.ModeBlock;
 import mesut.parserx.nodes.Name;
 import mesut.parserx.nodes.TokenDecl;

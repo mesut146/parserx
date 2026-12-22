@@ -1,8 +1,9 @@
-package mesut.parserx.gen.lr;
+package mesut.parserx.gen;
 
 import mesut.parserx.gen.CodeWriter;
 import mesut.parserx.gen.Options;
 import mesut.parserx.gen.ParserUtils;
+import mesut.parserx.gen.lr.LrDFAGen;
 import mesut.parserx.nodes.Name;
 import mesut.parserx.nodes.Tree;
 import mesut.parserx.utils.Utils;

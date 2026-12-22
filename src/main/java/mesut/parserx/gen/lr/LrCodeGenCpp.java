@@ -1,19 +1,19 @@
 package mesut.parserx.gen.lr;
 
+import mesut.parserx.gen.IdMap;
 import mesut.parserx.gen.CodeWriter;
+import mesut.parserx.gen.IdMap;
 import mesut.parserx.gen.Lang;
 import mesut.parserx.gen.Options;
 import mesut.parserx.gen.ParserUtils;
 import mesut.parserx.gen.lexer.LexerGenerator;
-import mesut.parserx.nodes.RuleDecl;
 import mesut.parserx.nodes.Tree;
 import mesut.parserx.utils.Utils;
 
 import java.io.File;
 import java.io.IOException;
-import java.util.Comparator;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.TreeSet;
 
 //c++ table driven lr parser generator
 public class LrCodeGenCpp {
@@ -21,7 +21,7 @@ public class LrCodeGenCpp {
     Tree tree;
     Options options;
     IdMap idMap;
-    TreeSet<RuleDecl> ruleSet = new TreeSet<>(Comparator.comparingInt(rd -> rd.index));
+    LrGenModel model;
     CodeWriter h = new CodeWriter(true);
     CodeWriter cpp = new CodeWriter(true);
 
@@ -33,9 +33,7 @@ public class LrCodeGenCpp {
 
     public void gen() throws IOException {
         idMap = LexerGenerator.gen(tree, Lang.CPP).idMap;
-        for (var list : gen.treeInfo.ruleMap.values()) {
-            ruleSet.addAll(list);
-        }
+        model = new LrGenModel(gen, idMap);
         writeHeader();
         writeSource();
         Utils.write(h.get(), new File(options.outDir, options.parserClass + ".h"));
@@ -82,19 +80,19 @@ public class LrCodeGenCpp {
         if (options.namespace != null) {
             cpp.append("namespace %s {", options.namespace);
         }
-        cpp.append("static const int table_data[] = {%s};", join(tableData()));
+        cpp.append("static const int table_data[] = {%s};", join(model.tableData()));
         cpp.append("");
-        cpp.append("static const int rhs_sizes[] = {%s};", join(rhsSizes()));
+        cpp.append("static const int rhs_sizes[] = {%s};", join(model.rhsSizes()));
         cpp.append("");
-        cpp.append("static const int ruleIds[] = {%s};", join(ruleIds()));
+        cpp.append("static const int ruleIds[] = {%s};", join(model.ruleIds()));
         cpp.append("");
-        cpp.append("static const char* rule_names[] = {%s};", names());
+        cpp.append("static const char* rule_names[] = {%s};", model.names());
         cpp.append("");
-        cpp.append("static const int alt_map[] = {%s};", join(altMap()));
+        cpp.append("static const int alt_map[] = {%s};", join(model.altMap()));
         cpp.append("");
-        cpp.append("static const int isPlus[] = {%s};", join(isPlus()));
+        cpp.append("static const int isPlus[] = {%s};", join(toList(model.isPlusPacked())));
         cpp.append("");
-        cpp.append("static const int isStar[] = {%s};", join(isStar()));
+        cpp.append("static const int isStar[] = {%s};", join(toList(model.isStarPacked())));
         cpp.append("");
         cpp.append("std::vector<std::vector<int>> %s::table;", options.parserClass);
         cpp.append("");
@@ -200,121 +198,8 @@ public class LrCodeGenCpp {
         }
     }
 
-    List<Integer> tableData() {
-        var data = new java.util.ArrayList<Integer>();
-        data.add(gen.lastId + 1);//state count
-        data.add(idMap.lastId + 1);//symbol count
-
-        //accept
-        data.add(gen.acc.stateId);
-        data.add(1);
-        for (var item : gen.acc.kernel) {
-            if (item.isReduce(gen.tree) && item.rule.ref.equals(gen.start.ref) && item.lookAhead.contains(ParserUtils.EOF)) {
-                data.add(idMap.getId(ParserUtils.EOF));
-                break;
-            }
-        }
-
-        for (var set : gen.itemSets) {
-            //shifts
-            List<? extends LrTransition> shifts = set.transitions;
-            data.add(shifts.size());
-            for (var tr : shifts) {
-                data.add(idMap.getId(tr.symbol));
-                data.add(tr.target.stateId);
-            }
-            //reduces
-            var list = set.getReduce();
-            int count = list.size();
-            if (gen.acc == set) {
-                count--;
-            }
-            data.add(count);
-            for (var reduce : list) {
-                if (reduce.rule.ref.equals(gen.start.ref)) {
-                    continue;
-                }
-                data.add(reduce.rule.index);
-                data.add(reduce.lookAhead.size());
-                for (var sym : reduce.lookAhead) {
-                    data.add(idMap.getId(sym));
-                }
-            }
-        }
-        return data;
-    }
-
-    List<Integer> ruleIds() {
-        var list = new java.util.ArrayList<Integer>();
-        for (var decl : ruleSet) {
-            list.add(idMap.getId(decl.ref));
-        }
-        return list;
-    }
-
-    List<Integer> rhsSizes() {
-        var list = new java.util.ArrayList<Integer>();
-        for (var decl : ruleSet) {
-            if (LrItem.isEpsilon(decl)) {
-                list.add(0);
-            } else {
-                list.add(decl.rhs.asSequence().size());
-            }
-        }
-        return list;
-    }
-
-    List<Integer> altMap() {
-        var list = new java.util.ArrayList<Integer>();
-        for (var decl : ruleSet) {
-            if (decl.which.isEmpty() || (decl.transformInfo != null && (decl.transformInfo.isOpt || decl.transformInfo.isStar || decl.transformInfo.isPlus))) {
-                list.add(0);
-            } else {
-                list.add(decl.which.get());
-            }
-        }
-        return list;
-    }
-
-    String names() {
-        var sb = new StringBuilder();
-        int i = 0;
-        for (var decl : ruleSet) {
-            if (i > 0) sb.append(", ");
-            sb.append('"');
-            if (decl.transformInfo != null) {
-                sb.append(decl.transformInfo.orgName);
-            } else {
-                sb.append(decl.getName());
-            }
-            sb.append('"');
-            i++;
-        }
-        return sb.toString();
-    }
-
-    List<Integer> isPlus() {
-        var arr = new boolean[ruleSet.size()];
-        int i = 0;
-        for (var decl : ruleSet) {
-            arr[i] = decl.transformInfo != null && decl.transformInfo.isPlus && decl.rhs.isSequence() && decl.rhs.asSequence().size() == 2;
-            i++;
-        }
-        return toList(LexerGenerator.makeIntArr(arr));
-    }
-
-    List<Integer> isStar() {
-        var arr = new boolean[ruleSet.size()];
-        int i = 0;
-        for (var decl : ruleSet) {
-            arr[i] = decl.transformInfo != null && decl.transformInfo.isStar && decl.rhs.asSequence().get(0).isName();
-            i++;
-        }
-        return toList(LexerGenerator.makeIntArr(arr));
-    }
-
     List<Integer> toList(int[] arr) {
-        var list = new java.util.ArrayList<Integer>();
+        var list = new ArrayList<Integer>();
         for (int i : arr) list.add(i);
         return list;
     }

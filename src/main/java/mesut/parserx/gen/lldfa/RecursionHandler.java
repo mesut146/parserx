@@ -101,11 +101,9 @@ public class RecursionHandler {
                 if (r2.recInfo.isState) return 1;
                 return r1.getName().compareTo(r2.getName());
             });
-            for (int i = 0; i < curRules.size(); i++) {
-                curRules.get(i).index = tree.rules.size() + i;
-            }
             int pos = tree.rules.indexOf(orig);
             tree.rules.addAll(pos + 1, curRules);
+            tree.reindexRules();
         }
     }
 

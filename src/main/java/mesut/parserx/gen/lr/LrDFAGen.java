@@ -1,5 +1,6 @@
 package mesut.parserx.gen.lr;
 
+import mesut.parserx.gen.TreeInfo;
 import mesut.parserx.gen.ItemSetBase;
 import mesut.parserx.gen.ParserUtils;
 import mesut.parserx.gen.lldfa.ItemSet;

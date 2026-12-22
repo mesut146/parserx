@@ -2,7 +2,7 @@ package mesut.parserx.gen.lldfa;
 
 import mesut.parserx.gen.*;
 import mesut.parserx.gen.lexer.LexerGenerator;
-import mesut.parserx.gen.lr.IdMap;
+import mesut.parserx.gen.IdMap;
 import mesut.parserx.nodes.*;
 import mesut.parserx.utils.Utils;
 

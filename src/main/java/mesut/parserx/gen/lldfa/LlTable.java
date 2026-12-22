@@ -1,7 +1,7 @@
 package mesut.parserx.gen.lldfa;
 
 import mesut.parserx.gen.FirstSet;
-import mesut.parserx.gen.lr.IdMap;
+import mesut.parserx.gen.IdMap;
 import mesut.parserx.nodes.Name;
 import mesut.parserx.nodes.Tree;
 

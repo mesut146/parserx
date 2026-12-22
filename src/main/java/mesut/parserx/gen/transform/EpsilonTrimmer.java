@@ -47,6 +47,7 @@ public class EpsilonTrimmer extends Transformer {
             }
         }
         tree.rules = newRules;
+        tree.reindexRules();
         if (tree.start != null && emptyRules.contains(tree.start)) {
             tree.start = new Name(tree.start.name + suffix);
         }

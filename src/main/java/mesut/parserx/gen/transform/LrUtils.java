@@ -1,6 +1,6 @@
 package mesut.parserx.gen.transform;
 
-import mesut.parserx.gen.lr.TreeInfo;
+import mesut.parserx.gen.TreeInfo;
 import mesut.parserx.nodes.*;
 
 import java.util.*;

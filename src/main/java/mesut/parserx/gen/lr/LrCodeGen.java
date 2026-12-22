@@ -1,20 +1,16 @@
 package mesut.parserx.gen.lr;
 
+import mesut.parserx.gen.IdMap;
 import mesut.parserx.gen.Lang;
 import mesut.parserx.gen.Options;
-import mesut.parserx.gen.ParserUtils;
 import mesut.parserx.gen.Template;
 import mesut.parserx.gen.lexer.LexerGenerator;
-import mesut.parserx.nodes.RuleDecl;
 import mesut.parserx.nodes.Tree;
-import mesut.parserx.utils.UnicodeUtils;
 import mesut.parserx.utils.Utils;
 
 import java.io.File;
 import java.io.IOException;
-import java.util.Comparator;
 import java.util.List;
-import java.util.TreeSet;
 
 //table driven parser gen
 public class LrCodeGen {
@@ -23,7 +19,7 @@ public class LrCodeGen {
     Lang lang;
     IdMap idMap;
     Template template;
-    TreeSet<RuleDecl> ruleSet = new TreeSet<>(Comparator.comparingInt(rd -> rd.index));
+    LrGenModel model;
 
     public LrCodeGen(Tree tree, LrType type) {
         this(tree, type, Lang.JAVA);
@@ -50,15 +46,14 @@ public class LrCodeGen {
         template.set("lexer_class", options.lexerClass);
         template.set("lexer_method", options.lexerFunction);
         template.set("token_class", options.tokenClass);
-        for (var list : gen.treeInfo.ruleMap.values()) {
-            ruleSet.addAll(list);
-        }
-        ruleId();
-        writeTable();
-        names();
-        alt();
-        isLoop();
-        isStar();
+        model = new LrGenModel(gen, idMap);
+        template.set("ruleIds", join(model.ruleIds()));
+        template.set("rhs_sizes", join(model.rhsSizes()));
+        template.set("names", model.names());
+        template.set("alt_map", join(model.altMap()));
+        template.set("isPlus", LexerGenerator.writeIntArr(model.isPlusPacked()));
+        template.set("isStar", LexerGenerator.writeIntArr(model.isStarPacked()));
+        template.set("table_packed", model.tablePacked());
         var file = new File(options.outDir, options.parserClass + ".java");
         Utils.write(template.toString(), file);
         idMap.writeSym(options);
@@ -69,143 +64,12 @@ public class LrCodeGen {
         Utils.write(symbolTemplate.toString(), new File(options.outDir, "Node.java"));
     }
 
-    void names() {
+    static String join(List<Integer> list) {
         var sb = new StringBuilder();
-        int i = 0;
-        for (var rd : ruleSet) {
-            if (i > 0) {
-                sb.append(", ");
-            }
-            sb.append('"');
-            if (rd.transformInfo != null) {
-                sb.append(rd.transformInfo.orgName);
-            } else {
-                sb.append(rd.getName());
-            }
-            sb.append('"');
-            i++;
+        for (int i = 0; i < list.size(); i++) {
+            if (i > 0) sb.append(", ");
+            sb.append(list.get(i));
         }
-        template.set("names", sb.toString());
+        return sb.toString();
     }
-
-    //map rule ids to symbol ids
-    void ruleId() {
-        var ruleIds = new StringBuilder();
-        var sizes = new StringBuilder();
-
-        int i = 0;
-        for (var decl : ruleSet) {
-            ruleIds.append(idMap.getId(decl.ref));
-            if (LrItem.isEpsilon(decl)) {
-                sizes.append(0);
-            } else {
-                sizes.append(decl.rhs.asSequence().size());
-            }
-            if (i < ruleSet.size() - 1) {
-                ruleIds.append(", ");
-                sizes.append(", ");
-            }
-            i++;
-        }
-        template.set("ruleIds", ruleIds.toString());
-        template.set("rhs_sizes", sizes.toString());
-    }
-
-    void alt() {
-        var sb = new StringBuilder();
-        int i = 0;
-        for (var rd : ruleSet) {
-            if (i > 0) {
-                sb.append(", ");
-            }
-            if (rd.which.isEmpty() || (rd.transformInfo != null && (rd.transformInfo.isOpt || rd.transformInfo.isStar || rd.transformInfo.isPlus))) {
-                sb.append(0);
-            } else {
-                sb.append(rd.which.get());
-            }
-            i++;
-        }
-        template.set("alt_map", sb.toString());
-    }
-
-
-    void isLoop() {
-        int i = 0;
-        var arr = new boolean[ruleSet.size()];
-        for (var rd : ruleSet) {
-            arr[i] = rd.transformInfo != null && rd.transformInfo.isPlus && rd.rhs.isSequence() && rd.rhs.asSequence().size() == 2;
-            i++;
-        }
-        var intArr = LexerGenerator.makeIntArr(arr);
-        template.set("isPlus", LexerGenerator.writeIntArr(intArr));
-    }
-
-    void isStar() {
-        var arr = new boolean[ruleSet.size()];
-        int i = 0;
-        for (var rd : ruleSet) {
-            arr[i] = rd.transformInfo != null && rd.transformInfo.isStar && rd.rhs.asSequence().get(0).isName();
-            i++;
-        }
-        var intArr = LexerGenerator.makeIntArr(arr);
-        template.set("isStar", LexerGenerator.writeIntArr(intArr));
-    }
-
-    void writeTable() {
-        var sb = new StringBuilder();
-        sb.append("\"");
-
-        sb.append(pack(gen.lastId + 1));//state count,width
-        sb.append(pack(idMap.lastId + 1));//symbol count,height
-
-        //write accept
-        sb.append(pack(gen.acc.stateId));
-        sb.append(pack(1));
-        for (var item : gen.acc.kernel) {
-            if (item.isReduce(gen.tree) && item.rule.ref.equals(gen.start.ref) && item.lookAhead.contains(ParserUtils.EOF)) {
-                sb.append(pack(idMap.getId(ParserUtils.EOF)));
-                break;
-            }
-        }
-
-        for (var set : gen.itemSets) {
-            //write shifts
-            List<? extends LrTransition> shifts = set.transitions;
-            sb.append(pack(shifts.size()));//shift count
-            for (var tr : shifts) {
-                sb.append(pack(idMap.getId(tr.symbol)));
-                int action = tr.target.stateId;
-                sb.append(pack(action));
-            }
-            //write reduces
-            var list = set.getReduce();
-            int count = list.size();//reduce count
-            if (gen.acc == set) {
-                count--;
-            }
-            sb.append(pack(count));
-            for (var reduce : list) {
-                if (reduce.rule.ref.equals(gen.start.ref)) {
-                    continue;
-                }
-                int action = reduce.rule.index;
-                sb.append(pack(action));
-                sb.append(pack(reduce.lookAhead.size()));
-                for (var sym : reduce.lookAhead) {
-                    sb.append(pack(idMap.getId(sym)));
-                }
-            }
-        }
-
-        sb.append("\"");
-        template.set("table_packed", sb.toString());
-    }
-
-    String pack(int i) {
-        if (i < 0) {
-            return "-" + UnicodeUtils.escapeUnicode(-i);
-        }
-        return UnicodeUtils.escapeUnicode(i);
-    }
-
 }

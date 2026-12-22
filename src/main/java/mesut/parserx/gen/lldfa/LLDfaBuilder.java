@@ -3,7 +3,7 @@ package mesut.parserx.gen.lldfa;
 import mesut.parserx.gen.FirstSet;
 import mesut.parserx.gen.ItemSetBase;
 import mesut.parserx.gen.ParserUtils;
-import mesut.parserx.gen.lr.TreeInfo;
+import mesut.parserx.gen.TreeInfo;
 import mesut.parserx.gen.transform.FactorHelper;
 import mesut.parserx.gen.transform.GreedyNormalizer;
 import mesut.parserx.nodes.*;

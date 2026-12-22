@@ -1,4 +1,4 @@
-package mesut.parserx.gen.lr;
+package mesut.parserx.gen;
 
 import mesut.parserx.nodes.*;
 

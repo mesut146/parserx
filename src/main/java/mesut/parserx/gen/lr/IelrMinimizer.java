@@ -1,5 +1,6 @@
 package mesut.parserx.gen.lr;
 
+import mesut.parserx.gen.TreeInfo;
 import mesut.parserx.nodes.Name;
 import mesut.parserx.nodes.Tree;
 
