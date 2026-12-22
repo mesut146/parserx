@@ -109,7 +109,7 @@ public class IelrMinimizer {
         var res = new LrItemSet(treeInfo, gen.type);
         var first = members.get(0);
         for (var item : first.kernel) {
-            var newItem = new LrItem(item.rule, item.dotPos);
+            var newItem = new LrItem(item.rule, item.dotPos, treeInfo.nextItemId());
             for (var member : members) {
                 for (var old : member.kernel) {
                     if (old.isSame(item)) {

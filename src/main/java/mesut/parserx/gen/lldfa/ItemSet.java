@@ -12,7 +12,6 @@ import mesut.parserx.nodes.Tree;
 import java.util.*;
 
 public class ItemSet extends ItemSetBase<Item> {
-    public static int lastId = 0;
     public static boolean forceClosure = false;
     public boolean isStart = false;
     public List<LLTransition> transitions = new ArrayList<>();
@@ -27,7 +26,7 @@ public class ItemSet extends ItemSetBase<Item> {
     public ItemSet(TreeInfo treeInfo) {
         this.treeInfo = treeInfo;
         this.tree = treeInfo.tree;
-        stateId = lastId++;
+        stateId = treeInfo.nextStateId();
     }
 
     public static Name sym(Node node) {
@@ -78,7 +77,7 @@ public class ItemSet extends ItemSetBase<Item> {
                     var sym = sym(gti.getNode(i));
                     if (!sym.equals(it.rule.ref)) continue;
                     int newPos = gti.getNode(i).isStar() ? i : i + 1;
-                    var target = new Item(gti, newPos);
+                    var target = new Item(gti, newPos, treeInfo.nextItemId());
                     //target.advanced = gti.getNode(i).isStar();
                     if (target.isReduce(tree)) {
                         it.reduceParent.add(target);
@@ -228,7 +227,7 @@ public class ItemSet extends ItemSetBase<Item> {
     private void closure(Name sym, int pos, Item sender) {
         var laList = sender.follow(tree, pos);
         for (var decl : treeInfo.ruleMap.get(sym)) {
-            var newItem = new Item(decl, 0);
+            var newItem = new Item(decl, 0, treeInfo.nextItemId());
             if (sender.firstParents.isEmpty()) {
                 newItem.firstParents.add(sender);
             } else {

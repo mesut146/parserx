@@ -7,23 +7,21 @@ import mesut.parserx.nodes.*;
 import java.util.*;
 
 public class LrItem extends ItemBase {
-    public static int lastId = 0;
     public Set<Name> lookAhead = new HashSet<>();
     public List<LrItem> next = new ArrayList<>();
     public LrItemSet set;
     public int id = -1;
     int hash = -1;
 
-    public LrItem(RuleDecl rule, int dotPos) {
+    public LrItem(RuleDecl rule, int dotPos, int id) {
         super(rule, dotPos);
-        id = lastId++;
+        this.id = id;
     }
 
-    public LrItem(LrItem item, int dotPos) {
-        this(item.rule, dotPos);
+    public LrItem(LrItem item, int dotPos, int id) {
+        this(item.rule, dotPos, id);
         this.lookAhead = new HashSet<>(item.lookAhead);
         this.id = item.id;
-        lastId--;
         item.next.add(this);
     }
 

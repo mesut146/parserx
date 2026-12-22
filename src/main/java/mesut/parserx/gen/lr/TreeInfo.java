@@ -9,6 +9,17 @@ public class TreeInfo {
     public LinkedHashMap<Name, List<Node>> nodeMap = new LinkedHashMap<>();
     public Tree tree;
     public HashMap<Name, List<RuleDecl>> ruleMap = new HashMap<>();
+    //per generation id sources, avoids static counters
+    private int stateId = 0;
+    private int itemId = 0;
+
+    public int nextStateId() {
+        return stateId++;
+    }
+
+    public int nextItemId() {
+        return itemId++;
+    }
 
     public static TreeInfo make(Tree tree) {
         var res = new TreeInfo();

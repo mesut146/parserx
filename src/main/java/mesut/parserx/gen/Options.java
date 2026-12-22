@@ -15,6 +15,8 @@ public class Options {
     public String sequenceDelimiter = ", ";
     public String arrayDelimiter = ", ";
     public boolean dump = false;
+    //fail on grammar ambiguities instead of warning
+    public boolean strict = false;
     //minimize generated lexer dfa
     public boolean minimize = true;
 }

@@ -8,7 +8,6 @@ import java.util.*;
 
 public class Item extends ItemBase {
     public static boolean printLa = false;
-    public static int lastId = 0;
     public Set<Name> lookAhead = new TreeSet<>();
     public Set<Integer> ids = new TreeSet<>();
     public Set<ItemSet> gotoSet = new HashSet<>();
@@ -19,21 +18,20 @@ public class Item extends ItemBase {
     public ItemSet itemSet;
     public HashSet<Item> firstParents = new HashSet<>();
 
-    public Item(RuleDecl rule, int dotPos) {
+    public Item(RuleDecl rule, int dotPos, int id) {
         super(rule, dotPos);
-        ids.add(lastId++);
+        ids.add(id);
         closured = new boolean[rhs.size()];
     }
 
-    public Item(Item item, int dotPos) {
-        this(item.rule, dotPos);
+    public Item(Item item, int dotPos, int id) {
+        this(item.rule, dotPos, id);
         this.lookAhead.addAll(item.lookAhead);
         this.gotoSet = item.gotoSet;
         this.ids = new HashSet<>(item.ids);
         this.prev.add(item);
         this.first = item.first;
         this.firstParents = item.firstParents;
-        lastId--;
     }
 
     public boolean isAlt() {

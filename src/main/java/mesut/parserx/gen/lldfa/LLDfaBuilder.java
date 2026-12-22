@@ -31,7 +31,6 @@ public class LLDfaBuilder {
 
     public LLDfaBuilder(Tree tree) {
         this.tree = tree;
-        ItemSet.lastId = Item.lastId = 0;
     }
 
     static boolean isSame(ItemSet set, ItemSet set2) {
@@ -155,10 +154,15 @@ public class LLDfaBuilder {
             checkGreedy(decl, seen);
         }
         if (!conflicts.isEmpty()) {
-            System.err.printf("%d possible grammar ambiguity(s):%n", conflicts.size());
+            var sb = new StringBuilder();
+            sb.append(conflicts.size()).append(" possible grammar ambiguity(s):\n");
             for (var conflict : conflicts) {
-                System.err.println("  " + conflict);
+                sb.append("  ").append(conflict).append("\n");
             }
+            if (tree.options.strict) {
+                throw new RuntimeException(sb.toString());
+            }
+            System.err.print(sb);
         }
     }
 
@@ -290,7 +294,7 @@ public class LLDfaBuilder {
             la.add(ParserUtils.dollar);
         }
         for (var firstDecl : treeInfo.ruleMap.get(rule)) {
-            var firstItem = new Item(firstDecl, 0);
+            var firstItem = new Item(firstDecl, 0, treeInfo.nextItemId());
             firstItem.first = true;
             firstItem.gotoSet.add(firstSet);
             firstItem.lookAhead.addAll(la);
@@ -327,7 +331,7 @@ public class LLDfaBuilder {
                         //direct transition to alt final state
                         makeAlt(item, sym.asName(), curSet);
                     } else {
-                        var target = new Item(item, newPos);
+                        var target = new Item(item, newPos, treeInfo.nextItemId());
                         addMap(map, sym, new LLTransition.ItemPair(item, target), curSet);
                     }
                 }
@@ -417,7 +421,6 @@ public class LLDfaBuilder {
 
             var sim = findSimilar(new ArrayList<>(targetSet.kernel));
             if (sim != null) {
-                ItemSet.lastId--;
                 //merge lookaheads
                 for (var it : targetSet.all) {
                     sim.update(it);

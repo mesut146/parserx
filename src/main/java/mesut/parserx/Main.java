@@ -79,6 +79,7 @@ public class Main {
         boolean isTest = false;
         boolean dump = false;
         boolean optimize = false;
+        boolean strict = false;
         for (int i = 1; i < args.length; i++) {
             String s = args[i];
             if (valueOptions.contains(s) && i + 1 >= args.length) {
@@ -124,6 +125,8 @@ public class Main {
                 i++;
             } else if (s.equals("-optimize")) {
                 optimize = true;
+            } else if (s.equals("-strict")) {
+                strict = true;
             } else if (i == args.length - 1) {
                 //last arg might be input
                 if (input == null) {
@@ -300,6 +303,7 @@ public class Main {
                     if (astClass != null) {
                         tree.options.astClass = astClass;
                     }
+                    tree.options.strict = strict;
                     ParserGen.genCC(tree, lang);
                     if (isTest) {
                         if (lang == Lang.JAVA) {

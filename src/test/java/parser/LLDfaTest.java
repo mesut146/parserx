@@ -74,6 +74,12 @@ public class LLDfaTest {
         cleanBuilder.factor();
         Assert.assertTrue("clean grammar must have no conflicts: " + cleanBuilder.conflicts,
                 cleanBuilder.conflicts.isEmpty());
+
+        //strict mode fails instead of warning
+        var strict = Env.tree("lldfa/ambiguous.g");
+        strict.options.strict = true;
+        new Normalizer(strict).normalize();
+        Assert.assertThrows(RuntimeException.class, () -> new LLDfaBuilder(strict).factor());
     }
 
     @Test

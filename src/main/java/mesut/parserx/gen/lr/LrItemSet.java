@@ -121,7 +121,7 @@ public class LrItemSet extends ItemSetBase<LrItem> {
         Set<Name> laList = sender.follow(treeInfo.tree, pos);
         List<LrItem> news = new ArrayList<>();
         for (var rd : treeInfo.ruleMap.get(node)) {
-            var newItem = new LrItem(rd, 0);
+            var newItem = new LrItem(rd, 0, treeInfo.nextItemId());
             newItem.lookAhead.addAll(laList);
             news.add(newItem);
             //addOrUpdate(newItem);

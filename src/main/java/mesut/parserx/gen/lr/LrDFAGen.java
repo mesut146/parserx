@@ -68,7 +68,7 @@ public class LrDFAGen {
         makeStart();
         treeInfo = TreeInfo.make(tree);
 
-        first = new LrItem(start, 0);
+        first = new LrItem(start, 0, treeInfo.nextItemId());
         first.lookAhead.add(ParserUtils.dollar);
         first.first = true;
     }
@@ -122,7 +122,7 @@ public class LrDFAGen {
                 }
                 var node = item.getNode(item.dotPos);
                 var symbol = ItemSet.sym(node);
-                var targetItem = new LrItem(item, item.dotPos + 1);
+                var targetItem = new LrItem(item, item.dotPos + 1, treeInfo.nextItemId());
                 map.computeIfAbsent(symbol, s -> new ArrayList<>()).add(targetItem);
                 //below without epsilon
 //                for (int i = item.dotPos; i < item.rhs.size(); i++) {
@@ -229,7 +229,7 @@ public class LrDFAGen {
             for (var e : item.getSyms(tree)) {
                 var target = getTargetSet(set, ItemSet.sym(e.getKey()));
                 if (target == null) continue;
-                var newItem = new LrItem(item, e.getValue() + 1);
+                var newItem = new LrItem(item, e.getValue() + 1, treeInfo.nextItemId());
                 for (var kernel : target.kernel) {
                     if (kernel.isSame(newItem)) {
                         kernel.lookAhead.addAll(item.lookAhead);
