@@ -77,11 +77,11 @@ public class LexerEmitter {
 
     public static String modeMap(LexerGenerator gen) {
         var sb = new StringBuilder();
-        for (int i = 0; i < gen.mode_arr.length; i++) {
+        for (int i = 0; i < gen.modeArr.length; i++) {
             if (i > 0) {
                 sb.append(", ");
             }
-            sb.append(gen.mode_arr[i]);
+            sb.append(gen.modeArr[i]);
         }
         return sb.toString();
     }

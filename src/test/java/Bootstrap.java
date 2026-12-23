@@ -42,7 +42,7 @@ public class Bootstrap {
         Tree tree = Tree.makeTree(new File("./src/main/grammar/parserx.g"));
         tree.options.outDir = Env.dotDir().getAbsolutePath();
         tree.options.packageName = "mesut.parserx.parser";
-        ParserGen.genCC(tree, Lang.JAVA);
+        ParserGen.genLl(tree, Lang.JAVA);
     }
 
     @Test

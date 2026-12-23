@@ -186,37 +186,32 @@ public class Tree {
         return senderMap.getOrDefault(name, name);
     }
 
-    public Name getFactorOne(Name old, Parameter factor) {
-        Name res = new Name(old.name + "_" + factor.name);
+    //derived rule reference with copied ast info and optional extra argument
+    Name derivedName(Name old, String suffix, Parameter extra) {
+        Name res = new Name(old.name + suffix);
         res.astInfo = old.astInfo.copy();
         res.args2 = new ArrayList<>(old.args2);
-        res.args2.add(factor.copy());
+        if (extra != null) {
+            res.args2.add(extra.copy());
+        }
         senderMap.put(res.name, getSender(old.name));
         return res;
+    }
+
+    public Name getFactorOne(Name old, Parameter factor) {
+        return derivedName(old, "_" + factor.name, factor);
     }
 
     public Name getFactorZero(Name old, Name factor) {
-        Name res = new Name(old.name + "_no_" + factor.name);
-        res.astInfo = old.astInfo.copy();
-        res.args2 = new ArrayList<>(old.args2);
-        senderMap.put(res.name, getSender(old.name));
-        return res;
+        return derivedName(old, "_no_" + factor.name, null);
     }
 
     public Name getEps(Name old) {
-        Name res = new Name(old.name + "_eps");
-        res.astInfo = old.astInfo.copy();
-        res.args2 = new ArrayList<>(old.args2);
-        senderMap.put(res.name, getSender(old.name));
-        return res;
+        return derivedName(old, "_eps", null);
     }
 
     public Name getNoEps(Name old) {
-        Name res = new Name(old.name + "_noe");
-        res.astInfo = old.astInfo.copy();
-        res.args2 = new ArrayList<>(old.args2);
-        senderMap.put(res.name, getSender(old.name));
-        return res;
+        return derivedName(old, "_noe", null);
     }
 
     boolean isStr(Node node, String str) {

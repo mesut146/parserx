@@ -5,6 +5,11 @@ import mesut.parserx.nodes.RuleDecl;
 import mesut.parserx.nodes.Sequence;
 import mesut.parserx.nodes.Tree;
 
+import java.util.AbstractMap;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
 //common part of ll(Item) and lr(LrItem) items
 public abstract class ItemBase {
     public RuleDecl rule;
@@ -45,6 +50,39 @@ public abstract class ItemBase {
     //without lookahead
     public boolean isSame(ItemBase other) {
         return dotPos == other.dotPos && rule.equals(other.rule);
+    }
+
+    //usable symbols after dot, stops at first non-empty symbol
+    protected List<Map.Entry<Node, Integer>> getSyms(Tree tree, boolean skipEpsilon) {
+        List<Map.Entry<Node, Integer>> list = new ArrayList<>();
+        for (int i = dotPos; i < rhs.size(); i++) {
+            var node = getNode(i);
+            if (skipEpsilon && node.isEpsilon()) continue;
+            list.add(new AbstractMap.SimpleEntry<>(node, i));
+            if (!FirstSet.canBeEmpty(node, tree)) {
+                break;
+            }
+        }
+        return list;
+    }
+
+    //rule with dot at the current position
+    protected String formatProduction() {
+        var sb = new StringBuilder();
+        Sequence rhs = rule.rhs.asSequence();
+        for (int i = 0; i < rhs.size(); i++) {
+            if (i == dotPos) {
+                sb.append(". ");
+            }
+            sb.append(rhs.get(i));
+            if (i < rhs.size() - 1) {
+                sb.append(" ");
+            }
+        }
+        if (rhs.size() == dotPos) {
+            sb.append(".");
+        }
+        return sb.toString();
     }
 
     public abstract boolean isReduce(Tree tree);

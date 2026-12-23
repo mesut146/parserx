@@ -6,7 +6,7 @@ import java.util.List;
 
 public class Helper {
 
-    public static Node trim(Sequence s) {
+    public static Node dropFirst(Sequence s) {
         List<Node> list = s.list.subList(1, s.size());
         if (list.size() == 1) {
             return list.get(0);
@@ -14,7 +14,7 @@ public class Helper {
         return new Sequence(list);
     }
 
-    public static Node trim(Or s) {
+    public static Node dropFirst(Or s) {
         List<Node> list = s.list.subList(1, s.size());
         if (list.size() == 1) return list.get(0);
         return new Or(list);

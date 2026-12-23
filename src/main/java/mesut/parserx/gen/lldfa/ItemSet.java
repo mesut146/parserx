@@ -63,7 +63,7 @@ public class ItemSet extends ItemSetBase<Item> {
         return false;
     }
 
-    void gen(Item it, List<Item> list) {
+    void collectReduceItems(Item it, List<Item> list) {
         if (!it.isReduce(tree)) return;
         //is there any transition with my reduce symbol
         for (var gt : it.gotoSet) {
@@ -79,17 +79,17 @@ public class ItemSet extends ItemSetBase<Item> {
                     //target.gotoSet2.add(gt);
                     if (!list.contains(target)) {
                         list.add(target);
-                        gen(target, list);
+                        collectReduceItems(target, list);
                     }
                 }
             }
         }
     }
 
-    public List<Item> genReduces() {
+    public List<Item> collectReduceItems() {
         List<Item> res = new ArrayList<>();
         for (var it : kernel) {
-            gen(it, res);
+            collectReduceItems(it, res);
         }
         return res;
     }
@@ -107,7 +107,7 @@ public class ItemSet extends ItemSetBase<Item> {
     public void closure() {
         if (noClosure) return;
         if (!alreadyGenReduces) {
-            addAll(genReduces());
+            addAll(collectReduceItems());
         }
         alreadyGenReduces = true;
         for (var item : kernel) {

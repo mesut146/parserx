@@ -103,7 +103,7 @@ public class Epsilons extends BaseVisitor<Epsilons.Info, Void> {
     public Info visitOr(Or or, Void arg) {
         var res = new Info();
         var a = or.first();
-        var b = Helper.trim(or);
+        var b = Helper.dropFirst(or);
         if (FirstSet.canBeEmpty(a, tree)) {
             var a1 = trim(a);
             if (FirstSet.canBeEmpty(b, tree)) {
@@ -134,7 +134,7 @@ public class Epsilons extends BaseVisitor<Epsilons.Info, Void> {
     public Info visitSequence(Sequence s, Void arg) {
         var res = new Info();
         var a = trim(s.first());
-        var b = trim(Helper.trim(s));
+        var b = trim(Helper.dropFirst(s));
         //both a b are empty
         //A B = (A1 | A0) (B1 | B0) = A1 B1 | A1 A0 | A0 B1 | A0 B0;
         var s1 = (a.noEps == null || b.noEps == null) ? null : Sequence.make(a.noEps, b.noEps);

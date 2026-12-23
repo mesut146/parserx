@@ -91,7 +91,7 @@ public class Splitter extends BaseVisitor<Splitter.SplitHolder, Void> {
         }
         //A B = (PA X SA | PRA) (PB X SB | PRB)
         var A = seq.first();
-        var B = Helper.trim(seq);
+        var B = Helper.dropFirst(seq);
         var sp1 = A.accept(this, arg);
         var sp2 = B.accept(this, arg);
         var res = new SplitHolder();

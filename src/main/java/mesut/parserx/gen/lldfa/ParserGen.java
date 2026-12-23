@@ -16,16 +16,16 @@ import java.util.HashMap;
 
 public class ParserGen {
 
-    public static void genCC(Tree tree, Lang target) throws IOException {
+    public static void genLl(Tree tree, Lang target) throws IOException {
         tree.prepare();
         //LexerGenerator.gen(tree, target);
         //todo greedy normalizer needs ast info for rules it creates after this point
         new GroupHoister(tree).normalize();
         AstGen.gen(tree, target);
         if (target == Lang.JAVA) {
-            new CcStateGenJava(tree).gen();
+            new LlCodeGenJava(tree).gen();
         } else if (target == Lang.CPP) {
-            new CcStateGenCpp(tree).gen();
+            new LlCodeGenCpp(tree).gen();
         } else {
             throw new RuntimeException("not yet");
         }
@@ -45,7 +45,7 @@ public class ParserGen {
         Utils.write(temp.toString(), file);
     }
 
-    public static void writeRest(Tree tree, LLDfaBuilder builder, CodeWriter w) {
+    public static void writeNonDfaRules(Tree tree, LLDfaBuilder builder, CodeWriter w) {
         for (var decl : tree.rules) {
             if (builder.rules.containsKey(decl.ref)) continue;
             w.append("public %s %s throws IOException{", decl.retType, ruleHeader(decl));

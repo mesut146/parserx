@@ -192,11 +192,11 @@ public class Main {
                     if (hasDot) {
                         File dotFile = new File(output.getParent(), Utils.noext(input.getName(), ".dot"));
                         nfa.dot(dotFile);
-                        logwrite(dotFile);
+                        logWrite(dotFile);
                     }
 
                     nfa.dump(new PrintWriter(new FileWriter(output)));
-                    logwrite(output);
+                    logWrite(output);
                     break;
                 }
                 case "-dfa": {
@@ -212,11 +212,11 @@ public class Main {
                     if (hasDot) {
                         File dotFile = new File(output.getParent(), Utils.noext(input.getName(), ".dot"));
                         dfa.dot(dotFile);
-                        logwrite(dotFile);
+                        logWrite(dotFile);
                     }
 
                     dfa.dump(new PrintWriter(new FileWriter(output)));
-                    logwrite(output);
+                    logWrite(output);
                     break;
                 }
                 case "-optimize": {
@@ -227,7 +227,7 @@ public class Main {
                         output = new File(input.getParent(), Utils.noext(input.getName(), ".dfa"));
                     }
                     dfa.dump(new PrintWriter(new FileWriter(output)));
-                    logwrite(output);
+                    logWrite(output);
                     break;
                 }
                 case "-regex": {
@@ -255,14 +255,14 @@ public class Main {
                     if (hasDot) {
                         File nfaDot = new File(output.getParent(), Utils.noext(input.getName(), "-nfa.dot"));
                         nfa.dot(nfaDot);
-                        logwrite(nfaDot);
+                        logWrite(nfaDot);
 
                         File dfaDot = new File(output.getParent(), Utils.noext(input.getName(), "-dfa.dot"));
                         dfa.dot(dfaDot);
-                        logwrite(dfaDot);
+                        logWrite(dfaDot);
                     }
                     dfa.dump(new PrintWriter(new FileWriter(output)));
-                    logwrite(output);
+                    logWrite(output);
                     break;
                 }
                 case "-lexer": {
@@ -289,7 +289,7 @@ public class Main {
                 case "-lldfa": {
                     var tree = Tree.makeTree(input);
                     opts.apply(tree, input.getAbsoluteFile().getParentFile());
-                    ParserGen.genCC(tree, lang);
+                    ParserGen.genLl(tree, lang);
                     if (isTest) {
                         if (lang == Lang.JAVA) {
                             File tester = new File(tree.options.outDir, "ParserTester.java");
@@ -332,7 +332,7 @@ public class Main {
         }
     }
 
-    private static void logwrite(File file) {
+    private static void logWrite(File file) {
         System.out.println("writing " + file);
     }
 

@@ -214,7 +214,7 @@ public class GreedyNormalizer extends Transformer {
                 return null;//?
             }*/
             var a = seq.first();
-            var b = Helper.trim(seq);
+            var b = Helper.dropFirst(seq);
             var info = b.accept(this, arg);
             if (info != null) {
                 info.list.add(0, a.copy());

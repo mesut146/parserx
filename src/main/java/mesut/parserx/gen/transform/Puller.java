@@ -129,7 +129,7 @@ public class Puller extends BaseVisitor<Puller.PullInfo, Name> {
     @Override
     public PullInfo visitSequence(Sequence seq, Name sym) {
         var A = seq.first();
-        var B = Helper.trim(seq);
+        var B = Helper.dropFirst(seq);
         var info = new PullInfo();
         if (FirstSet.start(A, sym, tree)) {
             var ai = A.accept(this, sym);

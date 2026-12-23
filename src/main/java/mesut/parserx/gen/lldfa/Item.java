@@ -51,19 +51,7 @@ public class Item extends ItemBase {
         sb.append(rule.ref);
         rule.which.ifPresent(integer -> sb.append("#").append(integer));
         sb.append(": ");
-        Sequence rhs = rule.rhs.asSequence();
-        for (int i = 0; i < rhs.size(); i++) {
-            if (i == dotPos) {
-                sb.append(". ");
-            }
-            sb.append(rhs.get(i));
-            if (i < rhs.size() - 1) {
-                sb.append(" ");
-            }
-        }
-        if (rhs.size() == dotPos) {
-            sb.append(".");
-        }
+        sb.append(formatProduction());
         if (!lookAhead.isEmpty() && Debug.printLookahead) {
             sb.append(" , ");
             sb.append(NodeList.join(new ArrayList<>(lookAhead), "/"));
@@ -73,16 +61,7 @@ public class Item extends ItemBase {
     }
 
     public List<Map.Entry<Node, Integer>> getSyms(Tree tree) {
-        List<Map.Entry<Node, Integer>> list = new ArrayList<>();
-        for (int i = dotPos; i < rhs.size(); i++) {
-            var node = getNode(i);
-            if (node.isEpsilon()) continue;
-            list.add(new AbstractMap.SimpleEntry<>(node, i));
-            if (!FirstSet.canBeEmpty(node, tree)) {
-                break;
-            }
-        }
-        return list;
+        return getSyms(tree, true);
     }
 
     //first set of follow of pos node

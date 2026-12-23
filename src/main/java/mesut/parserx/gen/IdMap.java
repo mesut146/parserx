@@ -20,7 +20,7 @@ import java.util.stream.Collectors;
 public class IdMap {
     public static String className = "Symbols";
     public HashMap<Name, Integer> map = new HashMap<>();
-    public HashMap<Integer, Name> id_to_name = new HashMap<>();
+    public HashMap<Integer, Name> idToName = new HashMap<>();
     public int lastId;
     public int lastTokenId;
 
@@ -32,7 +32,7 @@ public class IdMap {
     }
 
     public Name getName(int id) {
-        return id_to_name.get(id);
+        return idToName.get(id);
     }
 
     //symbol ids
@@ -54,7 +54,7 @@ public class IdMap {
         map.put(new Name(LrDFAGen.startName, false), ++lastId);
 
         for (var entry : map.entrySet()) {
-            id_to_name.put(entry.getValue(), entry.getKey());
+            idToName.put(entry.getValue(), entry.getKey());
         }
     }
 

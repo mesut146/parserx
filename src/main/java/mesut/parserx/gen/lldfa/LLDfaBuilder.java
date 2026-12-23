@@ -412,7 +412,7 @@ public class LLDfaBuilder {
             var tr = e.getValue();
             var targetSet = new ItemSet(treeInfo);
             targetSet.addAll(tr.pairs.stream().map(pair -> pair.target).collect(Collectors.toList()));
-            targetSet.addAll(targetSet.genReduces());
+            targetSet.addAll(targetSet.collectReduceItems());
             targetSet.alreadyGenReduces = true;
 
             var sim = findSimilar(new ArrayList<>(targetSet.kernel));

@@ -11,7 +11,7 @@ import java.io.IOException;
 import java.util.*;
 
 //c++ recursive descent parser generator
-public class CcStateGenCpp {
+public class LlCodeGenCpp {
     public static final String TOKEN_STREAM = "TokenStream";
     Tree tree;
     Options options;
@@ -24,7 +24,7 @@ public class CcStateGenCpp {
     LlTable table;
     String parserClass;
 
-    public CcStateGenCpp(Tree tree) {
+    public LlCodeGenCpp(Tree tree) {
         this.tree = tree;
         this.options = tree.options;
         this.parserClass = options.parserClass;

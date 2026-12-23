@@ -41,19 +41,7 @@ public class LrItem extends ItemBase {
         sb.append(" ");
         sb.append(rule.ref);
         sb.append(": ");
-        Sequence rhs = rule.rhs.asSequence();
-        for (int i = 0; i < rhs.size(); i++) {
-            if (i == dotPos) {
-                sb.append(". ");
-            }
-            sb.append(rhs.get(i));
-            if (i < rhs.size() - 1) {
-                sb.append(" ");
-            }
-        }
-        if (rhs.size() == dotPos) {
-            sb.append(".");
-        }
+        sb.append(formatProduction());
         sb.append(" , ");
         sb.append(NodeList.join(new ArrayList<>(lookAhead), "/"));
         return sb.toString();
@@ -61,15 +49,7 @@ public class LrItem extends ItemBase {
 
     //usable symbols after dot
     public List<Map.Entry<Node, Integer>> getSyms(Tree tree) {
-        List<Map.Entry<Node, Integer>> list = new ArrayList<>();
-        for (int i = dotPos; i < rhs.size(); i++) {
-            var node = getNode(i);
-            list.add(new AbstractMap.SimpleEntry<>(node, i));
-            if (!FirstSet.canBeEmpty(node, tree)) {
-                break;
-            }
-        }
-        return list;
+        return getSyms(tree, false);
     }
 
     //first set of follow of dot node

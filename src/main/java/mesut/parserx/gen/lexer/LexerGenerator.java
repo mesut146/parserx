@@ -22,7 +22,7 @@ public class LexerGenerator {
     //name -> id pairs
     public TreeSet<Map.Entry<Name, Integer>> tokens;
     //acc state -> new mode state
-    public int[] mode_arr;
+    public int[] modeArr;
     //final state -> action
     public String[] actions;
     Lang target;
@@ -90,20 +90,20 @@ public class LexerGenerator {
     }
 
     private void modes() {
-        mode_arr = new int[dfa.lastState + 1];
+        modeArr = new int[dfa.lastState + 1];
         for (var state : dfa.it()) {
             if (!state.accepting) continue;
             if (state.decl.mode != null) {
-                mode_arr[state.id] = dfa.modes.get(state.decl.mode).id;
+                modeArr[state.id] = dfa.modes.get(state.decl.mode).id;
             } else {
                 //preserve mode
                 var mb = getModeBlock(state.decl);
                 if (mb == null) {
                     //global token -> DEFAULT
-                    mode_arr[state.id] = dfa.initialState.id;
+                    modeArr[state.id] = dfa.initialState.id;
                 } else {
                     //mode token -> same mode
-                    mode_arr[state.id] = dfa.modes.get(mb.name).id;
+                    modeArr[state.id] = dfa.modes.get(mb.name).id;
                 }
             }
         }
