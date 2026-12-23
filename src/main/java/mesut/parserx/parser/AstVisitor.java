@@ -34,7 +34,6 @@ public class AstVisitor {
         for (var inc : node.includeStatement) {
             tree.addInclude(UnicodeUtils.trimQuotes(inc.STRING.value));
         }
-        //todo
         if (node.lexerMembers != null) {
             var members = new LexerMembers();
             tree.lexerMembers = members;
@@ -110,15 +109,15 @@ public class AstVisitor {
 
     public RuleDecl visitRuledecl(Ast.ruleDecl node) {
         var ref = new Name(node.name.IDENT.value);
-        //todo params
-//        if (node.args != null) {
-//            ref.args.add(new Name(node.args.name.IDENT.value));
-//            for (var g1 : node.args.rest) {
-//                ref.args.add(new Name(g1.name.IDENT.value));
-//            }
-//        }
         var rhs = visitRhs(node.rhs);
-        return new RuleDecl(ref, rhs);
+        var decl = new RuleDecl(ref, rhs);
+        if (node.args != null) {
+            decl.parameterList.add(new Parameter(visitName(node.args.name)));
+            for (var g1 : node.args.rest) {
+                decl.parameterList.add(new Parameter(visitName(g1.name)));
+            }
+        }
+        return decl;
     }
 
     public Node visitRhs(Ast.rhs node) {

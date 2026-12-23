@@ -67,10 +67,6 @@ public class RecursionHandler {
         w.flush();
     }
 
-    void prepare() {
-        //todo epsilons need to be resolved
-    }
-
     public void handleAll() {
         for (var rule : tree.rules) {
             curRule = rule;
@@ -119,6 +115,9 @@ public class RecursionHandler {
                 var a = getAfter(sym);
                 var after = sym.equals(decl.ref) ? new Regex(a, RegexType.OPTIONAL) : a;
                 var prim = makePrimary(sym, decl.ref);
+                if (prim == null) {
+                    continue;
+                }
                 if (sym.equals(decl.ref)) {
                     prim.astInfo.isPrimary = true;
                 }
@@ -223,7 +222,7 @@ public class RecursionHandler {
         }
         var list = new ArrayList<Node>();
         var decl = tree.getRule(rule);
-        //todo indirect primary
+        //todo indirect primary through another recursive rule
         if (decl.rhs.isOr()) {
             for (var ch : decl.rhs.asOr()) {
                 if (!FirstSet.start(ch, start, tree)) {
@@ -232,8 +231,11 @@ public class RecursionHandler {
             }
         } else {
             if (!FirstSet.start(decl.rhs, start, tree)) {
-                list.add(decl.ref);
+                list.add(decl.rhs.copy());
             }
+        }
+        if (list.isEmpty()) {
+            return null;
         }
         var newRule = new RuleDecl(res, Or.make(list));
         newRule.recInfo = new Info();

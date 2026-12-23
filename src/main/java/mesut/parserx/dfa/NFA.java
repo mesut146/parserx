@@ -269,12 +269,11 @@ public class NFA {
             if (isDead(state)) continue;
             var name = state.name == null ? "" : state.name;
             if (state.accepting) {
-                //todo write label inside
-                w.printf("%d [shape = doublecircle color=%s xlabel=\"%s\"]\n", state.id, finalColor, name);
+                w.printf("%d [shape = doublecircle color=%s label=\"%s\"]\n", state.id, finalColor, name);
             } else if (state.isSkip) {
-                w.printf("%d [color=%s xlabel=\"%s\"]\n", state.id, skipColor, name);
+                w.printf("%d [color=%s label=\"%s\"]\n", state.id, skipColor, name);
             } else {
-                w.printf("%d [xlabel=\"%s\"]\n", state.id, name);
+                w.printf("%d [label=\"%s\"]\n", state.id, name);
             }
         }
 

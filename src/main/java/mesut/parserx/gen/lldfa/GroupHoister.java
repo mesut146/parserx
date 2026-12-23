@@ -15,9 +15,8 @@ public class GroupHoister extends Transformer {
     public void normalize() {
         for (int i = 0; i < tree.rules.size(); i++) {
             groupCount = 1;
-            //todo restart
-            var decl = tree.rules.get(i);
-            transformRule(decl);
+            //newly hoisted rules are transformed immediately in visitGroup
+            transformRule(tree.rules.get(i));
         }
     }
 

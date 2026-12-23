@@ -235,11 +235,10 @@ public class GreedyNormalizer extends Transformer {
 
         @Override
         public TailInfo visitRegex(Regex regex, Void arg) {
-            //todo plus
-            if (regex.isOptional() || regex.isStar()) {
+            if (regex.isOptional() || regex.isStar() || regex.isPlus()) {
                 var sym = FactorHelper.common(first, FirstSet.firstSet(regex.node, tree), tree);
                 if (sym == null) return null;
-                if (regex.isStar()) {
+                if (regex.isStar() || regex.isPlus()) {
                     foundLoop = true;
                     //throw new RuntimeException("greedy loop in " + node + " la=" + sym);
                 }

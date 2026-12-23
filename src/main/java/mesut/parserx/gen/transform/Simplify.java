@@ -70,7 +70,6 @@ public class Simplify extends Transformer {
         return res;
     }
 
-    //todo get rid of merger
     @Override
     public Node visitOr(Or node, Void parent) {
         List<Node> list = new ArrayList<>();
