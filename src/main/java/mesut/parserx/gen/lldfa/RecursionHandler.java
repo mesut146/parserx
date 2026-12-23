@@ -246,10 +246,10 @@ public class RecursionHandler {
     }
 
     public static class Info {
-        boolean isRec;
-        boolean isState;
-        boolean isTail;
-        boolean isPrim;
+        public boolean isRec;
+        public boolean isState;
+        public boolean isTail;
+        public boolean isPrim;
     }
 
 }

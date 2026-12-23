@@ -31,6 +31,8 @@ public abstract class RdpWriterBase extends BaseVisitor<Void, Void> {
     //syntax hooks
     protected abstract String failType();
 
+    protected abstract String tokenMatch(java.util.Set<Name> tokens);
+
     protected abstract String boolType();
 
     protected abstract String markExpr();
@@ -79,6 +81,10 @@ public abstract class RdpWriterBase extends BaseVisitor<Void, Void> {
 
     protected abstract void rethrowFailure(String var);
 
+    boolean isRecControl() {
+        return curRule.recInfo != null && (curRule.recInfo.isState || curRule.recInfo.isRec);
+    }
+
     public void writeRuleBody(RuleDecl decl) {
         curRule = decl;
         index = 0;
@@ -94,7 +100,7 @@ public abstract class RdpWriterBase extends BaseVisitor<Void, Void> {
         if (node.isSequence()) {
             var seq = node.asSequence();
             if (seq.astInfo.altType != null) {
-                writeAltSequence(seq, seq.astInfo.outerVar != null ? seq.astInfo.outerVar : outer);
+                writeAltSequence(seq, outer);
             } else {
                 writeSeqFrom(seq.list, 0, outer);
             }
@@ -129,7 +135,13 @@ public abstract class RdpWriterBase extends BaseVisitor<Void, Void> {
             var ch = or.get(i);
             var start = "altMark" + id + "_" + i;
             var ex = "altEx" + id + "_" + i;
-            w.append("if (!%s) {", matched);
+            var first = FirstSet.tokens(ch, tree);
+            var guarded = !ch.isEpsilon() && !first.isEmpty() && !FirstSet.canBeEmpty(ch, tree);
+            if (guarded) {
+                w.append("if (!%s && (%s)) {", matched, tokenMatch(first));
+            } else {
+                w.append("if (!%s) {", matched);
+            }
             w.append("int %s = %s;", start, markExpr());
             beginTry();
             if (ch.isEpsilon()) {
@@ -155,6 +167,9 @@ public abstract class RdpWriterBase extends BaseVisitor<Void, Void> {
             }
             catchFailure(ex);
             resetCall(start);
+            if (isRecControl()) {
+                w.append("res = %s;", nullLiteral());
+            }
             endCatch();
             w.append("}");
         }
@@ -176,14 +191,16 @@ public abstract class RdpWriterBase extends BaseVisitor<Void, Void> {
     }
 
     void parseNode(Node node, String outer) {
-        if (node.isEpsilon()) return;
-        if (node.isName()) {
-            consumer(node.asName(), outer);
-        } else if (node instanceof Factored) {
+        if (node instanceof Factored) {
             var factored = (Factored) node;
             var target = member(outer, factored.astInfo.varName);
             writeValue(target, factored.name, factored.original.isToken, astTypeFor(factored.original),
                     factored.astInfo.isInLoop, outer);
+            return;
+        }
+        if (node.isEpsilon()) return;
+        if (node.isName()) {
+            consumer(node.asName(), outer);
         } else if (node.isSequence()) {
             writeSeqFrom(node.asSequence().list, 0, outer);
         } else if (node.isGroup()) {
@@ -208,6 +225,10 @@ public abstract class RdpWriterBase extends BaseVisitor<Void, Void> {
     }
 
     void consumer(Name name, String outer) {
+        if (isRecControl()) {
+            recConsumer(name);
+            return;
+        }
         var lhs = member(outer, name.astInfo.varName);
         var rhs = name.isToken ? tokenCall(name) : ruleCall(name);
         writeValue(lhs, rhs, name.isToken, astTypeFor(name), name.astInfo.isInLoop, outer);
@@ -233,6 +254,27 @@ public abstract class RdpWriterBase extends BaseVisitor<Void, Void> {
         }
     }
 
+    void recConsumer(Name name) {
+        if (index == 0) {
+            var arg = "";
+            if (!name.args2.isEmpty()) {
+                arg = name.args2.get(0).name;
+            }
+            if (name.astInfo.isPrimary) {
+                w.append("res = %s(%s);", name.name, arg);
+            } else {
+                var type = tree.getRule(name).retType;
+                w.append("%s tmp = %s(%s);", typeRef(type), name.name, arg);
+            }
+        } else {
+            if (prev != null && prev.astInfo.isPrimary) {
+                w.append("res = %s(res);", name.name);
+            } else {
+                w.append("res = %s(tmp);", name.name);
+            }
+        }
+    }
+
     String trimAction(String act) {
         return act.substring(2, act.length() - 2);
     }
@@ -254,11 +296,12 @@ public abstract class RdpWriterBase extends BaseVisitor<Void, Void> {
         var regex = nodes.get(at).asRegex();
         var body = regex.node;
         var fieldVar = body.astInfo.varName != null ? body.astInfo.varName : regex.astInfo.varName;
-        var field = member(outer, fieldVar);
+        var field = fieldVar != null ? member(outer, fieldVar) : null;
         int id = ++tempCounter;
         if (regex.isOptional()) {
             writeOptionalAt(nodes, at, outer, body, field, id);
         } else {
+            if (field == null) throw new RuntimeException("loop without ast field in rule " + curRule.ref);
             writeLoopAt(nodes, at, outer, body, field, regex.isPlus(), id);
         }
     }
@@ -371,7 +414,9 @@ public abstract class RdpWriterBase extends BaseVisitor<Void, Void> {
         w.append("if (!%s) {", optTaken);
         rethrowFailure(suffixEx);
         w.append("}");
-        scalarNull(field);
+        if (field != null) {
+            scalarNull(field);
+        }
         resetCall(optMark);
         w.append("%s = false;", optTaken);
         endCatch();

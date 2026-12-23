@@ -23,6 +23,11 @@ public class RdpWriterJava extends RdpWriterBase {
     }
 
     @Override
+    protected String tokenMatch(java.util.Set<Name> tokens) {
+        return mesut.parserx.gen.ParserUtils.loopExpr(tokens, "ts.la.type");
+    }
+
+    @Override
     protected String markExpr() {
         return "ts.mark()";
     }
@@ -34,7 +39,7 @@ public class RdpWriterJava extends RdpWriterBase {
 
     @Override
     protected void throwFailure(String msg) {
-        w.append("throw new ParseFailure(\"%s\");", msg);
+        w.append("throw reportFailure(\"%s\");", msg);
     }
 
     @Override

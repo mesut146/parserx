@@ -7,7 +7,7 @@ lexer &amp; parser generator and grammar toolkit written in java
 - accepts regex like grammar(EBNF)
 - lexer generator
 - Recursive descent parser generator that supports left recursion
-- Ordered-choice backtracking recursive descent parser backend (`-rdp`)
+- Ordered-choice backtracking recursive descent parser backend (`-rdp`, supports left recursion via transform)
 - LR(1), LALR(1), IELR(1) parser generator
 - DFA minimization
 - Outputs CST

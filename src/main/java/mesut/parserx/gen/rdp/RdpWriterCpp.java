@@ -22,6 +22,11 @@ public class RdpWriterCpp extends RdpWriterBase {
     }
 
     @Override
+    protected String tokenMatch(java.util.Set<Name> tokens) {
+        return mesut.parserx.gen.ParserUtils.cppLoopExpr(tokens);
+    }
+
+    @Override
     protected String markExpr() {
         return "ts.mark()";
     }
@@ -33,7 +38,7 @@ public class RdpWriterCpp extends RdpWriterBase {
 
     @Override
     protected void throwFailure(String msg) {
-        w.append("throw ParseFailure(\"%s\");", msg);
+        w.append("throw reportFailure(\"%s\");", msg);
     }
 
     @Override

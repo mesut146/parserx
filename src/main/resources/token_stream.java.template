@@ -63,4 +63,9 @@ public class TokenStream{
         look = mark;
         la = tokens.get(look);
     }
+
+    //next unconsumed token position, used for diagnostics
+    public int position(){
+        return base;
+    }
 }

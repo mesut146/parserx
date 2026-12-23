@@ -3,6 +3,7 @@ package mesut.parserx.gen.rdp;
 import mesut.parserx.gen.*;
 import mesut.parserx.gen.lexer.LexerGenerator;
 import mesut.parserx.gen.lldfa.ParserGen;
+import mesut.parserx.gen.lldfa.RecursionHandler;
 import mesut.parserx.nodes.RuleDecl;
 import mesut.parserx.nodes.Tree;
 import mesut.parserx.utils.Utils;
@@ -23,6 +24,7 @@ public class RdpCodeGenJava {
     }
 
     public void gen() throws IOException {
+        new RecursionHandler(tree).handleAll();
         ParserUtils.genTokenType(tree);
         ParserGen.writeTS(options);
         idMap = LexerGenerator.gen(tree, Lang.JAVA).idMap;
@@ -56,9 +58,25 @@ public class RdpCodeGenJava {
         w.append("super(message);");
         w.append("}");
         w.append("}");
+        w.append("int farthestPos = -1;");
+        w.append("String farthestMsg = null;");
+        w.append("");
+        w.append("ParseFailure fail(String message) {");
+        w.append("int pos = ts.position();");
+        w.append("if (pos >= farthestPos) {");
+        w.append("farthestPos = pos;");
+        w.append("farthestMsg = message;");
+        w.append("}");
+        w.append("return new ParseFailure(message);");
+        w.append("}");
+        w.append("");
+        w.append("ParseFailure reportFailure(String fallback) {");
+        w.append("if (farthestPos >= 0) return new ParseFailure(farthestMsg + \" at \" + farthestPos);");
+        w.append("return new ParseFailure(fallback);");
+        w.append("}");
         w.append("");
         w.append("%s expect(int type, String name) throws IOException {", options.tokenClass);
-        w.append("if (ts.la.type != type) throw new ParseFailure(\"unexpected token: \" + ts.la + \" expecting: \" + name);");
+        w.append("if (ts.la.type != type) throw fail(\"unexpected token: \" + ts.la + \" expecting: \" + name);");
         w.append("return ts.consume(type, name);");
         w.append("}");
         w.append("");
@@ -66,7 +84,11 @@ public class RdpCodeGenJava {
 
     void ruleMethod(RuleDecl decl) {
         w.append("public %s %s throws IOException {", decl.retType, ParserGen.ruleHeader(decl));
-        w.append("%s res = new %s();", decl.retType, decl.retType);
+        if (decl.recInfo != null && (decl.recInfo.isState || decl.recInfo.isRec)) {
+            w.append("%s res = null;", decl.retType);
+        } else {
+            w.append("%s res = new %s();", decl.retType, decl.retType);
+        }
         var writer = new RdpWriterJava(w, tree);
         writer.writeRuleBody(decl);
         w.append("return res;");
