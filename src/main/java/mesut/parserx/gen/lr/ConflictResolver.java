@@ -143,6 +143,7 @@ public class ConflictResolver {
         if (shift.rule.ref.equals(reduce.rule.ref)) return true;
         if (!reduce.rule.rhs.isSequence()) return false;
         for (var node : reduce.rule.rhs.asSequence()) {
+            if (node.isEpsilon()) continue;
             var nodeSym = ItemSetBase.sym(node);
             if (nodeSym.equals(sym)) return true;
             if (!nodeSym.isToken && FirstSet.tokens(nodeSym, tree).contains(sym)) return true;

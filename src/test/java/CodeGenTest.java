@@ -1,6 +1,7 @@
 import mesut.parserx.gen.Lang;
 import mesut.parserx.gen.lexer.LexerGenerator;
 import mesut.parserx.gen.lldfa.ParserGen;
+import mesut.parserx.gen.rdp.RdpParserGen;
 import mesut.parserx.gen.lr.LrCodeGen;
 import mesut.parserx.gen.lr.LrType;
 import mesut.parserx.nodes.Tree;
@@ -242,6 +243,111 @@ public class CodeGenTest {
         Assert.assertTrue(cppParser.contains("void Parser::initTable()"));
         Assert.assertTrue(cppParser.contains("rule_names[]"));
         compileCpp(cppDir);
+    }
+
+    @Test
+    public void rdpJavaOrderedAndBacktracking() throws Exception {
+        var dir = dir("rdp-java");
+        var grammar = new File(dir, "ordered.g");
+        Files.writeString(grammar.toPath(),
+                "token{\n" +
+                "  a: \"a\";\n" +
+                "  b: \"b\";\n" +
+                "  c: \"c\";\n" +
+                "  x: \"x\";\n" +
+                "  y: \"y\";\n" +
+                "}\n" +
+                "E: a b | a;\n" +
+                "G: a* a b | a x;\n");
+        var tree = Tree.makeTree(grammar);
+        tree.options.outDir = dir.getAbsolutePath();
+        RdpParserGen.gen(tree, Lang.JAVA);
+
+        var parser = read(dir, "Parser.java");
+        Assert.assertTrue(parser.contains("ParseFailure"));
+        Assert.assertTrue(parser.contains("int altMark"));
+        Assert.assertTrue(parser.contains("ts.reset("));
+        Assert.assertTrue(parser.contains("expect(Tokens.a, \"a\")"));
+
+        Files.writeString(new File(dir, "RdpCheck.java").toPath(),
+                "public class RdpCheck {\n" +
+                "  static String parse(String rule, String in) throws Exception {\n" +
+                "    Lexer l = new Lexer(new java.io.StringReader(in));\n" +
+                "    Parser p = new Parser(l);\n" +
+                "    return Parser.class.getDeclaredMethod(rule).invoke(p).toString();\n" +
+                "  }\n" +
+                "  public static void main(String[] args) throws Exception {\n" +
+                "    if (!parse(\"E\", \"ab\").equals(\"E#1{'a', 'b'}\")) throw new AssertionError(parse(\"E\", \"ab\"));\n" +
+                "    if (!parse(\"E\", \"a\").equals(\"E#2{'a'}\")) throw new AssertionError(parse(\"E\", \"a\"));\n" +
+                "    if (!parse(\"G\", \"aab\").equals(\"G#1{['a'], 'a', 'b'}\")) throw new AssertionError(parse(\"G\", \"aab\"));\n" +
+                "    if (!parse(\"G\", \"ax\").equals(\"G#2{'a', 'x'}\")) throw new AssertionError(parse(\"G\", \"ax\"));\n" +
+                "  }\n" +
+                "}\n");
+        compileJava(dir);
+        runJava(dir, "RdpCheck");
+    }
+
+    @Test
+    public void rdpJavaCrossRuleGreedy() throws Exception {
+        var dir = dir("rdp-java-cross");
+        var tree = Tree.makeTree(new File("src/test/resources/greedy/b.g"));
+        tree.options.outDir = dir.getAbsolutePath();
+        RdpParserGen.gen(tree, Lang.JAVA);
+        Files.writeString(new File(dir, "RdpCheck.java").toPath(),
+                "public class RdpCheck {\n" +
+                "  static String parse(String in) throws Exception {\n" +
+                "    Parser p = new Parser(new Lexer(new java.io.StringReader(in)));\n" +
+                "    return p.E().toString();\n" +
+                "  }\n" +
+                "  public static void main(String[] args) throws Exception {\n" +
+                "    if (!parse(\"caba\").equals(\"E{A{'c', B{'a', 'b'}}, 'a'}\")) throw new AssertionError(parse(\"caba\"));\n" +
+                "    if (!parse(\"caa\").equals(\"E{A{'c'}, 'a'}\")) throw new AssertionError(parse(\"caa\"));\n" +
+                "  }\n" +
+                "}\n");
+        compileJava(dir);
+        runJava(dir, "RdpCheck");
+
+        var loopDir = dir("rdp-java-loop2");
+        var loopTree = Tree.makeTree(new File("src/test/resources/lldfa/greedy-loop2.g"));
+        loopTree.options.outDir = loopDir.getAbsolutePath();
+        RdpParserGen.gen(loopTree, Lang.JAVA);
+        Files.writeString(new File(loopDir, "RdpCheck.java").toPath(),
+                "public class RdpCheck {\n" +
+                "  static String parse(String in) throws Exception {\n" +
+                "    Parser p = new Parser(new Lexer(new java.io.StringReader(in)));\n" +
+                "    return p.E().toString();\n" +
+                "  }\n" +
+                "  public static void main(String[] args) throws Exception {\n" +
+                "    if (!parse(\"aax\").equals(\"E#1{A#1{'a'}, B#1{'a'}, 'x'}\")) throw new AssertionError(parse(\"aax\"));\n" +
+                "    if (!parse(\"aaax\").equals(\"E#1{['a'], A#1{'a'}, B#1{'a'}, 'x'}\")) throw new AssertionError(parse(\"aaax\"));\n" +
+                "    if (!parse(\"ay\").equals(\"E#2{'a', 'y'}\")) throw new AssertionError(parse(\"ay\"));\n" +
+                "  }\n" +
+                "}\n");
+        compileJava(loopDir);
+        runJava(loopDir, "RdpCheck");
+    }
+
+    @Test
+    public void rdpCppCompile() throws Exception {
+        Assume.assumeTrue("g++ not available", hasGpp());
+        var dir = dir("rdp-cpp");
+        var tree = tree("examples/calc.g");
+        tree.options.outDir = dir.getAbsolutePath();
+        RdpParserGen.gen(tree, Lang.CPP);
+        var parser = read(dir, "Parser.cpp");
+        Assert.assertTrue(parser.contains("ParseFailure"));
+        Assert.assertTrue(parser.contains("ts.mark()"));
+        Assert.assertTrue(parser.contains("ts.reset("));
+        Assert.assertTrue(parser.contains("expect(Tokens::"));
+        compileCpp(dir);
+
+        var nsDir = dir("rdp-cpp-ns");
+        var nsTree = tree("src/test/resources/greedy/b.g");
+        nsTree.options.outDir = nsDir.getAbsolutePath();
+        nsTree.options.namespace = "myns";
+        RdpParserGen.gen(nsTree, Lang.CPP);
+        Assert.assertTrue(read(nsDir, "Parser.h").contains("namespace myns {"));
+        compileCpp(nsDir);
     }
 
     @Test

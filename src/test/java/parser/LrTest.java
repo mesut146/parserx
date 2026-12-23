@@ -7,6 +7,7 @@ import mesut.parserx.gen.lr.LrType;
 import mesut.parserx.gen.transform.EpsilonTrimmer;
 import mesut.parserx.nodes.Tree;
 import mesut.parserx.utils.Utils;
+import org.junit.Assert;
 import org.junit.Ignore;
 import org.junit.Test;
 
@@ -49,6 +50,17 @@ public class LrTest {
                 .lr(LrType.LALR1);
     }
 
+
+    @Test
+    public void optionalConflict() throws Exception {
+        Tree tree = Env.tree("lr1/opt-conflict.g");
+        try {
+            new LrCodeGen(tree, LrType.LALR1).gen();
+            Assert.fail("expected conflict");
+        } catch (RuntimeException e) {
+            Assert.assertTrue(e.getMessage().contains("conflict"));
+        }
+    }
 
     @Test
     public void all() throws Exception {

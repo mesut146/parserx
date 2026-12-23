@@ -7,6 +7,7 @@ lexer &amp; parser generator and grammar toolkit written in java
 - accepts regex like grammar(EBNF)
 - lexer generator
 - Recursive descent parser generator that supports left recursion
+- Ordered-choice backtracking recursive descent parser backend (`-rdp`)
 - LR(1), LALR(1), IELR(1) parser generator
 - DFA minimization
 - Outputs CST
@@ -41,8 +42,8 @@ shortcuts, precedence, regex types and validation.
 
 ## C++ output
 
-`-lang cpp` generates C++ for the lexer and for the `-lldfa`, `-lr1`, `-lalr1` and
-`-ielr` parser backends, optionally wrapped in a namespace with `-namespace`. See
+`-lang cpp` generates C++ for the lexer and for the `-lldfa`, `-rdp`, `-lr1`,
+`-lalr1` and `-ielr` parser backends, optionally wrapped in a namespace with `-namespace`. See
 [doc/cpp.md](doc/cpp.md).
 
 ## Build
@@ -73,6 +74,7 @@ commands:
 | `-regex` | nfa to regex |
 | `-lexer` | generate lexer only |
 | `-lldfa` | generate LL recursive descent parser (supports left recursion) |
+| `-rdp` | generate ordered-choice backtracking recursive descent parser (Java/C++) |
 | `-lr1` | generate LR(1) parser |
 | `-lalr1` | generate LALR(1) parser |
 

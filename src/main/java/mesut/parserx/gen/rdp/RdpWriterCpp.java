@@ -1,0 +1,141 @@
+package mesut.parserx.gen.rdp;
+
+import mesut.parserx.gen.AstType;
+import mesut.parserx.gen.CodeWriter;
+import mesut.parserx.nodes.*;
+
+import java.util.stream.Collectors;
+
+public class RdpWriterCpp extends RdpWriterBase {
+    public RdpWriterCpp(CodeWriter w, Tree tree) {
+        super(w, tree);
+    }
+
+    @Override
+    protected String failType() {
+        return "ParseFailure";
+    }
+
+    @Override
+    protected String boolType() {
+        return "bool";
+    }
+
+    @Override
+    protected String markExpr() {
+        return "ts.mark()";
+    }
+
+    @Override
+    protected void resetCall(String markVar) {
+        w.append("ts.reset(%s);", markVar);
+    }
+
+    @Override
+    protected void throwFailure(String msg) {
+        w.append("throw ParseFailure(\"%s\");", msg);
+    }
+
+    @Override
+    protected void beginTry() {
+        w.append("try {");
+    }
+
+    @Override
+    protected void catchFailure(String varName) {
+        w.down();
+        w.append("} catch (ParseFailure& %s) {", varName);
+    }
+
+    @Override
+    protected void endCatch() {
+        w.append("}");
+    }
+
+    @Override
+    protected String member(String obj, String field) {
+        return obj + "->" + field;
+    }
+
+    @Override
+    protected void assign(String target, String rhs) {
+        w.append("%s = %s;", target, rhs);
+    }
+
+    @Override
+    protected void addToList(String target, String rhs) {
+        w.append("%s.push_back(%s);", target, rhs);
+    }
+
+    @Override
+    protected void setParent(String child, String parent) {
+        w.append("%s->parent = %s;", child, parent);
+    }
+
+    @Override
+    protected String tokenCall(Name name) {
+        return String.format("expect(Tokens::%s, \"%s\")", name.name, name.name);
+    }
+
+    @Override
+    protected String ruleCall(Name name) {
+        var args = name.args2.stream().map(p -> p.name).collect(Collectors.joining(", "));
+        return name.name + "(" + args + ")";
+    }
+
+    @Override
+    protected String typeName(AstType type) {
+        return type.cpp();
+    }
+
+    @Override
+    protected String typeRef(AstType type) {
+        return type.cpp() + "*";
+    }
+
+    @Override
+    protected String nullLiteral() {
+        return "nullptr";
+    }
+
+    @Override
+    protected String listSizeExpr(String expr) {
+        return "(int) " + expr + ".size()";
+    }
+
+    @Override
+    protected void listTruncate(String expr, String sizeVar) {
+        w.append("%s.resize(%s);", expr, sizeVar);
+    }
+
+    @Override
+    protected void intListDecl(String name) {
+        w.append("std::vector<int> %s;", name);
+    }
+
+    @Override
+    protected void intListAdd(String list, String expr) {
+        w.append("%s.push_back(%s);", list, expr);
+    }
+
+    @Override
+    protected void intListPop(String list, String varName) {
+        w.append("int %s = %s.back();", varName, list);
+        w.append("%s.pop_back();", list);
+    }
+
+    @Override
+    protected String intListEmptyExpr(String list) {
+        return list + ".empty()";
+    }
+
+    @Override
+    protected void scalarNull(String target) {
+        w.append("%s = nullptr;", target);
+    }
+
+    @Override
+    protected void rethrowFailure(String var) {
+        w.append("throw;");
+    }
+}

@@ -109,9 +109,21 @@ public class MainTest {
     @Test
     public void commandListIncludesOptimize() {
         Assert.assertTrue(Main.cmds.contains("-optimize"));
+        Assert.assertTrue(Main.cmds.contains("-rdp"));
         Assert.assertTrue(Main.usageStr.contains("-optimize"));
+        Assert.assertTrue(Main.usageStr.contains("-rdp"));
         Assert.assertTrue(Main.usageStr.contains("-strict"));
         Assert.assertTrue(Main.usageStr.contains("-namespace"));
+    }
+
+    @Test
+    public void rdpCommandGeneratesParser() throws Exception {
+        var input = new File("examples/calc.g");
+        Assert.assertTrue("missing input grammar: " + input.getAbsolutePath(), input.exists());
+        var out = temp.newFolder("rdp-out");
+        Main.main(new String[]{"-rdp", "-in", input.getPath(), "-out", out.getAbsolutePath()});
+        Assert.assertTrue(new File(out, "Parser.java").exists());
+        Assert.assertTrue(new File(out, "Ast.java").exists());
     }
 
     @Test

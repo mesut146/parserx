@@ -24,7 +24,7 @@ import java.util.List;
 public class Main {
 
     static List<String> cmds = Arrays.asList("-left", "-epsilon",
-            "-optimize", "-dfa", "-nfa", "-nfa2dfa", "-regex", "-lldfa", "-lexer", "-lalr1", "-lr1", "-ielr");
+            "-optimize", "-dfa", "-nfa", "-nfa2dfa", "-regex", "-lldfa", "-rdp", "-lexer", "-lalr1", "-lr1", "-ielr");
 
     //options that take a value as the next argument
     static List<String> valueOptions = Arrays.asList(
@@ -43,6 +43,7 @@ public class Main {
             "-regex                            nfa to regex\n" +
             "-lexer [-test] [-dump] [-out <path>] [-package <pkg>] [-lexerClass <cls>] [-lexerFunc <func>] [-tokenClass <cls>] generates just lexer\n" +
             "-lldfa [-test] [-out <path>] [-package <pkg>] [-parserClass <cls>] [-astClass <cls>] [-strict] [..lexer options] generates LL(1) recursive descent parser\n" +
+            "-rdp [-test] [-out <path>] [-package <pkg>] [-parserClass <cls>] [-astClass <cls>] [..lexer options] generates ordered-choice backtracking recursive descent parser\n" +
             "-lalr1 [-out <path>] [-package <pkg>] [-parserClass <cls>] [-astClass <cls>] [..lexer options] generates lalr(1) parser\n" +
             "-ielr [-out <path>] [-package <pkg>] [-parserClass <cls>] [-astClass <cls>] [..lexer options] generates ielr(1) parser\n" +
             "-lr1 [-out <path>] [-package <pkg>] [-parserClass <cls>] [-astClass <cls>] [..lexer options] generates lr(1) parser\n" +
@@ -290,6 +291,21 @@ public class Main {
                     var tree = Tree.makeTree(input);
                     opts.apply(tree, input.getAbsoluteFile().getParentFile());
                     ParserGen.genLl(tree, lang);
+                    if (isTest) {
+                        if (lang == Lang.JAVA) {
+                            File tester = new File(tree.options.outDir, "ParserTester.java");
+                            Utils.copyRes("ParserTester.java.template", Main.class.getClassLoader(), tester);
+                            Utils.compile(tester, new File(tree.options.outDir, "out"));
+                        } else {
+                            System.err.println("-test is only supported for java output, skipping");
+                        }
+                    }
+                    break;
+                }
+                case "-rdp": {
+                    var tree = Tree.makeTree(input);
+                    opts.apply(tree, input.getAbsoluteFile().getParentFile());
+                    mesut.parserx.gen.rdp.RdpParserGen.gen(tree, lang);
                     if (isTest) {
                         if (lang == Lang.JAVA) {
                             File tester = new File(tree.options.outDir, "ParserTester.java");
