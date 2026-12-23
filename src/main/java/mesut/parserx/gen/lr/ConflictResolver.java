@@ -1,7 +1,7 @@
 package mesut.parserx.gen.lr;
 
+import mesut.parserx.gen.ItemSetBase;
 import mesut.parserx.gen.FirstSet;
-import mesut.parserx.gen.lldfa.ItemSet;
 import mesut.parserx.nodes.Name;
 import mesut.parserx.nodes.Tree;
 import mesut.parserx.utils.Debug;
@@ -86,12 +86,12 @@ public class ConflictResolver {
 
     boolean checkSR(LrItem shift, LrItem reduce, LrItemSet set) {
         var node = shift.getNode(shift.dotPos);
-        var sym = ItemSet.sym(node);
+        var sym = ItemSetBase.sym(node);
         return checkSR(shift, reduce, set, sym);
         //below is for epsilon
 //        var removed = false;
 //        for (var e1 : shift.getSyms(tree)) {
-//            var sym = ItemSet.sym(e1.getKey());
+//            var sym = ItemSetBase.sym(e1.getKey());
 //            removed = checkSR(shift, reduce, set, sym);
 //        }
 //        return removed;
@@ -143,7 +143,7 @@ public class ConflictResolver {
         if (shift.rule.ref.equals(reduce.rule.ref)) return true;
         if (!reduce.rule.rhs.isSequence()) return false;
         for (var node : reduce.rule.rhs.asSequence()) {
-            var nodeSym = ItemSet.sym(node);
+            var nodeSym = ItemSetBase.sym(node);
             if (nodeSym.equals(sym)) return true;
             if (!nodeSym.isToken && FirstSet.tokens(nodeSym, tree).contains(sym)) return true;
         }
@@ -232,7 +232,7 @@ public class ConflictResolver {
         List<LrTransition> out = new ArrayList<>();
         for (var tr : set.transitions) {
             for (var e : item.getSyms(tree)) {
-                var sym = ItemSet.sym(e.getKey());
+                var sym = ItemSetBase.sym(e.getKey());
                 if (sym.equals(tr.symbol)) {
                     out.add(tr);
                 }

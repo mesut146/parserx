@@ -1,9 +1,9 @@
 package mesut.parserx.gen.ast;
 
+import mesut.parserx.gen.ItemSetBase;
 import mesut.parserx.gen.AstInfo;
 import mesut.parserx.gen.AstType;
 import mesut.parserx.gen.Lang;
-import mesut.parserx.gen.lldfa.ItemSet;
 import mesut.parserx.nodes.*;
 import mesut.parserx.utils.CountingMap2;
 
@@ -155,7 +155,7 @@ public class AstGen extends BaseVisitor<Void, Void> {
         if (ch.isName()) {
             return ch.asName().name;
         } else if (ch.isSequence() && ch.asSequence().size() == 1 && !ch.asSequence().get(0).isEpsilon()) {
-            return ItemSet.sym(ch.asSequence().get(0)).name;
+            return ItemSetBase.sym(ch.asSequence().get(0)).name;
         } else {
             return ch.astInfo.altType.name.toLowerCase();
         }

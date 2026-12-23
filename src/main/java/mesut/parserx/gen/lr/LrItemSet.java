@@ -22,18 +22,14 @@ public class LrItemSet extends ItemSetBase<LrItem> {
         this.type = type;
     }
 
-    public void addCore(LrItem item) {
-        if (!all.contains(item)) {
-            kernel.add(item);
-            all.add(item);
-            item.set = this;
-        }
+    @Override
+    protected void onItemAdded(LrItem item) {
+        item.set = this;
     }
 
-    public void setCore(List<LrItem> list) {
-        for (var it : list) {
-            addCore(it);
-        }
+    @Override
+    protected String display(LrItem item) {
+        return item.toString2(treeInfo.tree);
     }
 
     public void addTransition(LrTransition tr) {
@@ -57,16 +53,8 @@ public class LrItemSet extends ItemSetBase<LrItem> {
         return all.stream().filter(i -> i.isReduce(treeInfo.tree)).collect(Collectors.toList());
     }
 
-    @Override
-    public String toString() {
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < all.size(); i++) {
-            sb.append(all.get(i).toString2(treeInfo.tree));
-            if (i < all.size() - 1) sb.append("\n");
-        }
-        return sb.toString();
-    }
-
+    //LR closure expands every rule at the dot and then computes lookaheads for all
+    //non-kernel items; the LL ItemSet closure uses a different selective strategy.
     public void closure() {
         //System.out.println("closure " + stateId);
         for (var item : kernel) {
@@ -98,20 +86,20 @@ public class LrItemSet extends ItemSetBase<LrItem> {
     }
 
     boolean isParent(LrItem parent, LrItem ch) {
-        return !parent.isReduce(treeInfo.tree) && ItemSet.sym(parent.getNode(parent.dotPos)).equals(ch.rule.ref);
+        return !parent.isReduce(treeInfo.tree) && sym(parent.getNode(parent.dotPos)).equals(ch.rule.ref);
     }
 
     public void closure(LrItem item) {
         if (item.dotPos == item.rhs.size()) return;
         Node node = item.getNode(item.dotPos);
-        Name sym = ItemSet.sym(node);
+        Name sym = sym(node);
         if (sym.isRule()) {
             closure(sym, item.dotPos, item);
         }
 //        for (int i = item.dotPos; i < item.rhs.size(); i++) {
 //            if (i > item.dotPos && !FirstSet.canBeEmpty(item.getNode(i - 1), treeInfo.tree)) break;
 //            Node node = item.getNode(i);
-//            Name sym = ItemSet.sym(node);
+//            Name sym = sym(node);
 //            if (sym.isRule()) {
 //                closure(sym, i, item);
 //            }

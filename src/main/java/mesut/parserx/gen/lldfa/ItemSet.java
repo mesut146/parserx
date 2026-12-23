@@ -27,23 +27,6 @@ public class ItemSet extends ItemSetBase<Item> {
         stateId = treeInfo.nextStateId();
     }
 
-    public static Name sym(Node node) {
-        return node.isName() ? node.asName() : node.asRegex().node.asName();
-    }
-
-    public void addItem(Item item) {
-        if (!all.contains(item)) {
-            kernel.add(item);
-            all.add(item);
-        }
-    }
-
-    public void addAll(List<Item> list) {
-        for (var it : list) {
-            addItem(it);
-        }
-    }
-
     public void addTransition(LLTransition tr) {
         for (var old : transitions) {
             if (old.symbol.equals(tr.symbol) && old.target == tr.target) return;
@@ -71,7 +54,7 @@ public class ItemSet extends ItemSetBase<Item> {
                 for (int i = gti.dotPos; i < gti.rhs.size(); i++) {
                     if (i > gti.dotPos && !FirstSet.canBeEmpty(gti.getNode(i - 1), tree)) break;
                     if (gti.getNode(i).isEpsilon()) continue;
-                    var sym = sym(gti.getNode(i));
+                    var sym = ItemSetBase.sym(gti.getNode(i));
                     if (!sym.equals(it.rule.ref)) continue;
                     int newPos = gti.getNode(i).isStar() ? i : i + 1;
                     var target = new Item(gti, newPos, treeInfo.nextItemId());
@@ -94,16 +77,8 @@ public class ItemSet extends ItemSetBase<Item> {
         return res;
     }
 
-    @Override
-    public String toString() {
-        var sb = new StringBuilder();
-        for (int i = 0; i < all.size(); i++) {
-            sb.append(all.get(i).toString());
-            if (i < all.size() - 1) sb.append("\n");
-        }
-        return sb.toString();
-    }
-
+    //LL closure is selective: it only expands items that can take part in factoring
+    //and also collects reduce items; this differs from LR closure intentionally.
     public void closure() {
         if (noClosure) return;
         if (!alreadyGenReduces) {
@@ -132,7 +107,7 @@ public class ItemSet extends ItemSetBase<Item> {
     boolean isFactor(Item item, int i, boolean checkConsecutive) {
         var node = item.getNode(i);
         if (node.isEpsilon()) return false;
-        var sym = sym(node);
+        var sym = ItemSetBase.sym(node);
         if (checkConsecutive) {
             //check two consecutive syms have common
             for (int j = item.dotPos; j < item.rhs.size(); j++) {
@@ -140,7 +115,7 @@ public class ItemSet extends ItemSetBase<Item> {
                 if (j > item.dotPos && !FirstSet.canBeEmpty(item.getNode(j - 1), tree)) break;
                 var next = item.getNode(j);
                 if (next.isEpsilon()) continue;
-                if (common(sym, sym(next))) {
+                if (common(sym, ItemSetBase.sym(next))) {
                     return true;
                 }
             }
@@ -151,7 +126,7 @@ public class ItemSet extends ItemSetBase<Item> {
             for (var s : it.getSyms(tree)) {
                 if (s.getKey().isEpsilon()) continue;
                 //todo if closured item is factor, child item incorrectly becomes non-factor
-                if (sym(s.getKey()).equals(sym)) {
+                if (ItemSetBase.sym(s.getKey()).equals(sym)) {
                     return true;
                 }
             }
@@ -166,7 +141,7 @@ public class ItemSet extends ItemSetBase<Item> {
                 if (i > item.dotPos && !FirstSet.canBeEmpty(item.getNode(i - 1), tree)) break;
                 var node = item.getNode(i);
                 if (node.isEpsilon()) continue;
-                res.add(sym(node));
+                res.add(ItemSetBase.sym(node));
             }
         }
         return res;
@@ -178,7 +153,7 @@ public class ItemSet extends ItemSetBase<Item> {
                 if (i > item.dotPos && !FirstSet.canBeEmpty(item.getNode(i - 1), tree)) break;
                 var node = item.getNode(i);
                 if (node.isEpsilon()) continue;
-                var sym = sym(node);
+                var sym = ItemSetBase.sym(node);
                 if (sym.isToken) continue;
                 item.closured[i] = true;
                 closure(sym, i, item);
@@ -190,7 +165,7 @@ public class ItemSet extends ItemSetBase<Item> {
                 if (i > item.dotPos && !FirstSet.canBeEmpty(item.getNode(i - 1), tree)) break;
                 var node = item.getNode(i);
                 if (node.isEpsilon()) continue;
-                var sym = sym(node);
+                var sym = ItemSetBase.sym(node);
                 if (sym.isToken) continue;
                 //check two consecutive syms have common
                 for (int j = item.dotPos; j < item.rhs.size(); j++) {
@@ -198,7 +173,7 @@ public class ItemSet extends ItemSetBase<Item> {
                     if (j > item.dotPos && !FirstSet.canBeEmpty(item.getNode(j - 1), tree)) break;
                     var next = item.getNode(j);
                     if (next.isEpsilon()) continue;
-                    if (commonNoSame(sym, sym(next))) {
+                    if (commonNoSame(sym, ItemSetBase.sym(next))) {
                         item.closured[i] = true;
                         closure(sym, i, item);
                         break;

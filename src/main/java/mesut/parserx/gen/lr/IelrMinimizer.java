@@ -107,7 +107,7 @@ public class IelrMinimizer {
                     }
                 }
             }
-            res.addCore(newItem);
+            res.addItem(newItem);
         }
         res.closure();
         return res;

@@ -3,7 +3,6 @@ package mesut.parserx.gen.lr;
 import mesut.parserx.gen.TreeInfo;
 import mesut.parserx.gen.ItemSetBase;
 import mesut.parserx.gen.ParserUtils;
-import mesut.parserx.gen.lldfa.ItemSet;
 import mesut.parserx.gen.lldfa.GroupHoister;
 import mesut.parserx.gen.transform.LrUtils;
 import mesut.parserx.nodes.Name;
@@ -92,7 +91,7 @@ public class LrDFAGen {
 
     public LrItemSet makeSet(LrItem item) {
         LrItemSet set = new LrItemSet(treeInfo, type);
-        set.addCore(item);
+        set.addItem(item);
         addSet(set);
         return set;
     }
@@ -140,14 +139,14 @@ public class LrDFAGen {
                     continue;
                 }
                 var node = item.getNode(item.dotPos);
-                var symbol = ItemSet.sym(node);
+                var symbol = ItemSetBase.sym(node);
                 var targetItem = new LrItem(item, item.dotPos + 1, treeInfo.nextItemId());
                 map.computeIfAbsent(symbol, s -> new ArrayList<>()).add(targetItem);
                 //below without epsilon
 //                for (int i = item.dotPos; i < item.rhs.size(); i++) {
 //                    if (i > item.dotPos && !FirstSet.canBeEmpty(item.getNode(i - 1), tree)) break;
 //                    var node = item.getNode(i);
-//                    var symbol = ItemSet.sym(node);
+//                    var symbol = ItemSetBase.sym(node);
 //                    var targetItem = new LrItem(item, i + 1);
 //                    map.computeIfAbsent(symbol, s -> new ArrayList<>()).add(targetItem);
 //                }
@@ -195,7 +194,7 @@ public class LrDFAGen {
             var sim = findSimilar(new ArrayList<>(list));
             if (sim == null) {
                 targetSet = new LrItemSet(treeInfo, type);
-                targetSet.setCore(list);
+                targetSet.addAll(list);
                 addSet(targetSet);
                 if (!queue.contains(targetSet)) {
                     queue.add(targetSet);
@@ -217,23 +216,8 @@ public class LrDFAGen {
     LrItemSet findSimilar(List<LrItem> target) {
         var candidates = coreIndex.get(coreKey(target));
         if (candidates == null) return null;
-        ItemSetBase.sort(target);
-        for (var set : candidates) {
-            if (target.size() != set.kernel.size()) continue;
-            var other = new ArrayList<>(set.kernel);
-            ItemSetBase.sort(other);
-            var same = true;
-            for (int i = 0; i < target.size(); i++) {
-                var c = type == LrType.LR1 && target.get(i).equals(other.get(i)) ||
-                        type != LrType.LR1 && target.get(i).isSame(other.get(i));
-                if (!c) {
-                    same = false;
-                    break;
-                }
-            }
-            if (same) return set;
-        }
-        return null;
+        return ItemSetBase.findSimilar(target, candidates,
+                (a, b) -> type == LrType.LR1 ? a.equals(b) : a.isSame(b));
     }
 
     void doMerge(LrItem item, LrItemSet set) {
@@ -263,7 +247,7 @@ public class LrDFAGen {
         for (int i = 0; i < set.all.size(); i++) {
             var item = set.all.get(i);
             for (var e : item.getSyms(tree)) {
-                var target = getTargetSet(set, ItemSet.sym(e.getKey()));
+                var target = getTargetSet(set, ItemSetBase.sym(e.getKey()));
                 if (target == null) continue;
                 var newItem = new LrItem(item, e.getValue() + 1, treeInfo.nextItemId());
                 for (var kernel : target.kernel) {

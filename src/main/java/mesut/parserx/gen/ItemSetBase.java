@@ -1,5 +1,8 @@
 package mesut.parserx.gen;
 
+import mesut.parserx.nodes.Name;
+import mesut.parserx.nodes.Node;
+
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -11,6 +14,45 @@ public abstract class ItemSetBase<T extends ItemBase> {
     public Set<T> kernel = new HashSet<>();
     public List<T> all = new ArrayList<>();
     public int stateId;
+
+    //symbol of a name or regex node
+    public static Name sym(Node node) {
+        return node.isName() ? node.asName() : node.asRegex().node.asName();
+    }
+
+    public void addItem(T item) {
+        if (!all.contains(item)) {
+            kernel.add(item);
+            all.add(item);
+            onItemAdded(item);
+        }
+    }
+
+    public void addAll(List<T> list) {
+        for (var it : list) {
+            addItem(it);
+        }
+    }
+
+    protected void onItemAdded(T item) {
+    }
+
+    //subclass items know how to print themselves
+    protected String display(T item) {
+        return item.toString();
+    }
+
+    @Override
+    public String toString() {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < all.size(); i++) {
+            sb.append(display(all.get(i)));
+            if (i < all.size() - 1) {
+                sb.append("\n");
+            }
+        }
+        return sb.toString();
+    }
 
     public static <T extends ItemBase> void sort(List<T> list) {
         list.sort((i1, i2) -> {

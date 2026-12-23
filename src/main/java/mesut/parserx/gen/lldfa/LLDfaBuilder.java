@@ -184,7 +184,7 @@ public class LLDfaBuilder {
         for (var tr : set.transitions) {
             var alt = tr.target.which.orElse(0);
             if (alt == 0) continue;
-            var sym = ItemSet.sym(tr.symbol);
+            var sym = ItemSetBase.sym(tr.symbol);
             var firstSet = sym.isToken ? Set.of(sym) : FirstSet.tokens(sym, tree);
             for (var token : firstSet) {
                 map.computeIfAbsent(token, k -> new TreeSet<>()).add(alt);
@@ -319,7 +319,7 @@ public class LLDfaBuilder {
 
                     var node = item.getNode(i);
                     if (node.isEpsilon()) continue;
-                    var sym = (Node) ItemSet.sym(node.copy());
+                    var sym = (Node) ItemSetBase.sym(node.copy());
                     int newPos = node.isStar() ? i : i + 1;
                     if (curSet.isFactor(item, i, true)) {
                         sym.astInfo.isFactor = true;
