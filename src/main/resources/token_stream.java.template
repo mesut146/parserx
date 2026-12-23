@@ -4,27 +4,29 @@ import java.io.*;
 
 public class TokenStream{
     $lexer_class$ lexer;
-    LinkedList<$token_class$> tokens = new LinkedList<>();
+    ArrayList<$token_class$> tokens = new ArrayList<>();
     public $token_class$ la;
-    int pos = 0;
+    //base is next unconsumed token, look is current decision lookahead position
+    int base = 0;
+    int look = 0;
 
     public TokenStream($lexer_class$ lexer) throws IOException{
         this.lexer = lexer;
-        this.la = lexer.$lexer_function$();
-        tokens.add(this.la);
-        //System.out.println("la = " + this.la);
+        fetch();
+        la = tokens.get(look);
+    }
+
+    void fetch() throws IOException{
+        while(tokens.size() <= look){
+            tokens.add(lexer.$lexer_function$());
+        }
     }
 
     //without consume
     void pop() throws IOException{
-        pos++;
-        if(pos < tokens.size()){
-            la = tokens.get(pos);
-        }else{
-            la = lexer.$lexer_function$();
-            tokens.add(la);
-            //System.out.println("la = " + this.la);
-        }
+        look++;
+        fetch();
+        la = tokens.get(look);
     }
 
     void pop(int type, String name) throws IOException{
@@ -39,25 +41,26 @@ public class TokenStream{
             throw new RuntimeException("unexpected token: " + la + " expecting: " + name);
         }
         $token_class$ res = la;
-        if(!tokens.isEmpty()){
-            tokens.removeFirst();//cur la
-        }else{
-            throw new RuntimeException("bug");
-        }
-        //set new la
-        if(tokens.isEmpty()){
-            la = lexer.$lexer_function$();
-            tokens.add(this.la);
-            //System.out.println("la = " + this.la);
-        }else{
-            la = tokens.getFirst();
-        }
+        base++;
+        look = base;
+        fetch();
+        la = tokens.get(look);
         return res;
     }
 
     public void unmark(){
-        //tokens.add(la);
-        this.la = tokens.getFirst();
-        pos = 0;
+        look = base;
+        la = tokens.get(look);
+    }
+
+    //save/restore parser position for greedy loop backtracking
+    public int mark(){
+        return base;
+    }
+
+    public void reset(int mark){
+        base = mark;
+        look = mark;
+        la = tokens.get(look);
     }
 }

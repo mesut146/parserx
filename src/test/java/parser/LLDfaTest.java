@@ -111,6 +111,34 @@ public class LLDfaTest {
     }
 
     @Test
+    public void greedyLoops() throws Exception {
+        Builder.tree("lldfa/greedy-loop.g")
+                .rule("E")
+                .input("aab", "E#1{['a'], 'a', 'b'}")
+                .input("aaab", "E#1{['a', 'a'], 'a', 'b'}")
+                .input("ab", "E#1{'a', 'b'}")
+                .input("ax", "E#2{'a', 'x'}")
+                .rule("F")
+                .input("aaaab", "F#1{['a'], 'a', 'a', 'a', 'b'}")
+                .input("aaaaab", "F#1{['a', 'a'], 'a', 'a', 'a', 'b'}")
+                .input("aaab", "F#1{'a', 'a', 'a', 'b'}")
+                .input("ax", "F#2{'a', 'x'}")
+                .rule("E1")
+                .input("aab", "E1#1{[E2{'a'}], 'a', 'b'}")
+                .input("aaab", "E1#1{[E2{'a'}, E2{'a'}], 'a', 'b'}")
+                .rule("A1")
+                .input("abac", "A1#1{[B{'a', 'b'}], 'a', 'c'}")
+                .input("ababac", "A1#1{[B{'a', 'b'}, B{'a', 'b'}], 'a', 'c'}")
+                .input("ac", "A1#1{'a', 'c'}")
+                .input("ax", "A1#2{'a', 'x'}")
+                .rule("A2")
+                .input("ababd", "A2#1{[B{'a', 'b'}], 'a', 'b', 'd'}")
+                .input("abababd", "A2#1{[B{'a', 'b'}, B{'a', 'b'}], 'a', 'b', 'd'}")
+                .input("ax", "A2#2{'a', 'x'}")
+                .check();
+    }
+
+    @Test
     public void ambiguity() throws IOException {
         var ambiguous = Env.tree("lldfa/ambiguous.g");
         new GroupHoister(ambiguous).normalize();

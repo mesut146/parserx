@@ -63,4 +63,60 @@ public class RecursiveDescentWriterCpp extends RecursiveDescentWriterBase {
     protected String typeRef(AstType type) {
         return type.cpp() + "*";
     }
+
+    @Override
+    protected String intListEmptyExpr(String list) {
+        return list + ".empty()";
+    }
+
+    @Override
+    protected void writeIntListDecl(String name) {
+        w.append("std::vector<int> %s;", name);
+    }
+
+    @Override
+    protected void writeIntListAdd(String list, String expr) {
+        w.append("%s.push_back(%s);", list, expr);
+    }
+
+    @Override
+    protected void writeIntListPop(String list, String varName) {
+        w.append("int %s = %s.back();", varName, list);
+        w.append("%s.pop_back();", list);
+    }
+
+    @Override
+    protected void writeScalarSnapshot(String var, AstType type, String expr) {
+        w.append("%s %s = %s;", typeRef(type), var, expr);
+    }
+
+    @Override
+    protected void writeScalarRestore(String expr, String var) {
+        w.append("%s = %s;", expr, var);
+    }
+
+    @Override
+    protected void writeListSizeSnapshot(String var, String expr) {
+        w.append("int %s = %s.size();", var, expr);
+    }
+
+    @Override
+    protected void writeListRestore(String var, String expr) {
+        w.append("%s.erase(%s.begin() + %s, %s.end());", expr, expr, var, expr);
+    }
+
+    @Override
+    protected void writeCatch(int gid) {
+        w.append("} catch (...) {");
+    }
+
+    @Override
+    protected void writeIterationCatch(int gid) {
+        w.append("} catch (...) {");
+    }
+
+    @Override
+    protected void writeRethrow(int gid) {
+        w.append("throw;");
+    }
 }

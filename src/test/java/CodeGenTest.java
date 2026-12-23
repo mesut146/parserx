@@ -108,6 +108,20 @@ public class CodeGenTest {
     }
 
     @Test
+    public void llCppGreedyLoopsCompile() throws Exception {
+        Assume.assumeTrue("g++ not available", hasGpp());
+        var dir = dir("ll-cpp-greedy");
+        var tree = tree("src/test/resources/lldfa/greedy-loop.g");
+        tree.options.outDir = dir.getAbsolutePath();
+        ParserGen.genLl(tree, Lang.CPP);
+        var parser = read(dir, "Parser.cpp");
+        Assert.assertTrue(parser.contains("ts.mark()"));
+        Assert.assertTrue(parser.contains("ts.reset("));
+        Assert.assertTrue(parser.contains("greedyMarks"));
+        compileCpp(dir);
+    }
+
+    @Test
     public void llCppNamespaceAndCompile() throws Exception {
         Assume.assumeTrue("g++ not available", hasGpp());
         var dir = dir("ll-cpp-ns");

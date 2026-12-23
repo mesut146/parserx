@@ -5,6 +5,10 @@ import mesut.parserx.gen.CodeWriter;
 import mesut.parserx.gen.FirstSet;
 import mesut.parserx.nodes.*;
 
+import mesut.parserx.gen.transform.GreedyNormalizer;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -14,6 +18,7 @@ public abstract class RecursiveDescentWriterBase extends BaseVisitor<Void, Void>
     Tree tree;
     int index = 0;
     int nodeCounter = 0;
+    int greedyCounter = 0;
     Node prev;
     RuleDecl curRule;
 
@@ -46,6 +51,28 @@ public abstract class RecursiveDescentWriterBase extends BaseVisitor<Void, Void>
     protected abstract String typeName(AstType type);
 
     protected abstract String typeRef(AstType type);
+
+    protected abstract String intListEmptyExpr(String list);
+
+    protected abstract void writeIntListDecl(String name);
+
+    protected abstract void writeIntListAdd(String list, String expr);
+
+    protected abstract void writeIntListPop(String list, String varName);
+
+    protected abstract void writeScalarSnapshot(String var, AstType type, String expr);
+
+    protected abstract void writeScalarRestore(String expr, String var);
+
+    protected abstract void writeListSizeSnapshot(String var, String expr);
+
+    protected abstract void writeListRestore(String var, String expr);
+
+    protected abstract void writeCatch(int gid);
+
+    protected abstract void writeIterationCatch(int gid);
+
+    protected abstract void writeRethrow(int gid);
 
     @Override
     public Void visitOr(Or or, Void arg) {
@@ -206,12 +233,202 @@ public abstract class RecursiveDescentWriterBase extends BaseVisitor<Void, Void>
         index = 0;
         createAlt(seq);
         prev = null;
-        for (Node ch : seq) {
-            ch.accept(this, arg);
+        writeSeqNodes(seq, 0, outerExpr(seq));
+        return null;
+    }
+
+    String outerExpr(Sequence seq) {
+        if (seq.astInfo.varName != null) {
+            return seq.astInfo.varName;
+        }
+        for (var ch : seq) {
+            var outer = findOuter(ch);
+            if (outer != null) return outer;
+        }
+        return "res";
+    }
+
+    String findOuter(Node node) {
+        if (node.astInfo.outerVar != null) return node.astInfo.outerVar;
+        if (node.isSequence()) {
+            for (var ch : node.asSequence()) {
+                var res = findOuter(ch);
+                if (res != null) return res;
+            }
+        } else if (node.isOr()) {
+            for (var ch : node.asOr()) {
+                var res = findOuter(ch);
+                if (res != null) return res;
+            }
+        } else if (node.isGroup()) {
+            return findOuter(node.asGroup().node);
+        } else if (node.isRegex()) {
+            return findOuter(node.asRegex().node);
+        }
+        return null;
+    }
+
+    void writeSeqNodes(Sequence seq, int start, String outer) {
+        for (int i = start; i < seq.size(); i++) {
+            var ch = seq.get(i);
+            if (i < seq.size() - 1 && isGreedyLoop(ch, seq.get(i + 1))) {
+                writeGreedyLoop(seq, i, outer);
+                index++;
+                prev = ch;
+                return;
+            }
+            ch.accept(this, null);
             index++;
             prev = ch;
         }
-        return null;
+    }
+
+    boolean isGreedyLoop(Node loop, Node next) {
+        if (!(loop.isStar() || loop.isPlus())) return false;
+        return GreedyNormalizer.hasGreedyTail(loop.copy(), FirstSet.firstSet(next, tree), tree) != null;
+    }
+
+    static class FieldSnap {
+        String varName;
+        AstType type;
+        boolean list;
+    }
+
+    void collectSuffixFields(Node node, Map<String, FieldSnap> res) {
+        if (node.isName() || node instanceof Factored) {
+            if (node.astInfo.isInLoop) return;
+            addField(res, node.astInfo.varName, node.astInfo.nodeType, false);
+        } else if (node.isRegex()) {
+            var regex = node.asRegex();
+            Node ch = regex.node;
+            if (regex.isOptional()) {
+                collectScalar(ch, res);
+            } else {
+                var varName = ch.astInfo.varName != null ? ch.astInfo.varName : regex.astInfo.varName;
+                addField(res, varName, ch.astInfo.nodeType, true);
+            }
+        } else if (node.isSequence()) {
+            for (var ch : node.asSequence()) collectSuffixFields(ch, res);
+        } else if (node.isOr()) {
+            for (var ch : node.asOr()) collectSuffixFields(ch, res);
+        } else if (node.isGroup()) {
+            collectSuffixFields(node.asGroup().node, res);
+        }
+    }
+
+    void collectScalar(Node node, Map<String, FieldSnap> res) {
+        if (node.isName() || node instanceof Factored) {
+            addField(res, node.astInfo.varName, node.astInfo.nodeType, false);
+        } else if (node.isRegex()) {
+            collectScalar(node.asRegex().node, res);
+        } else if (node.isGroup()) {
+            collectScalar(node.asGroup().node, res);
+        } else if (node.isSequence()) {
+            for (var ch : node.asSequence()) collectScalar(ch, res);
+        } else if (node.isOr()) {
+            for (var ch : node.asOr()) collectScalar(ch, res);
+        }
+    }
+
+    void addField(Map<String, FieldSnap> res, String varName, AstType type, boolean list) {
+        if (varName == null) return;
+        if (res.containsKey(varName)) return;
+        var snap = new FieldSnap();
+        snap.varName = varName;
+        snap.type = type;
+        snap.list = list;
+        res.put(varName, snap);
+    }
+
+    void writeGreedyLoop(Sequence seq, int loopIndex, String outer) {
+        int gid = ++greedyCounter;
+        var loop = seq.get(loopIndex);
+        var regex = loop.asRegex();
+        var body = regex.node;
+        var cond = loopCondition(FirstSet.tokens(body, tree));
+        var marks = "greedyMarks" + gid;
+        var sizes = "greedySizes" + gid;
+        var loopVar = body.astInfo.varName != null ? body.astInfo.varName : loop.astInfo.varName;
+        var loopExpr = member(outer, loopVar);
+        var loopSize = loopExpr + ".size()";
+
+        writeIntListDecl(marks);
+        writeIntListDecl(sizes);
+        if (regex.isPlus()) {
+            //plus requires the first iteration to succeed
+            w.append("int greedyFirstMark%d = ts.mark();", gid);
+            w.append("int greedyFirstSize%d = %s;", gid, loopSize);
+            writeLoopBody(body);
+            writeIntListAdd(marks, "greedyFirstMark" + gid);
+            writeIntListAdd(sizes, "greedyFirstSize" + gid);
+        }
+        w.append("while (%s) {", cond);
+        w.append("int greedyIterMark%d = ts.mark();", gid);
+        w.append("int greedyIterSize%d = %s;", gid, loopSize);
+        w.append("try {");
+        writeLoopBody(body);
+        writeIntListAdd(marks, "greedyIterMark" + gid);
+        writeIntListAdd(sizes, "greedyIterSize" + gid);
+        w.down();
+        writeIterationCatch(gid);
+        w.append("ts.reset(greedyIterMark%d);", gid);
+        writeListRestore("greedyIterSize" + gid, loopExpr);
+        w.append("break;");
+        w.append("}");
+        w.append("}");
+
+        var snapshots = new LinkedHashMap<String, FieldSnap>();
+        for (int k = loopIndex + 1; k < seq.size(); k++) {
+            collectSuffixFields(seq.get(k), snapshots);
+        }
+        var suffixMark = "greedySuffixMark" + gid;
+        w.append("while (true) {");
+        var idx = 0;
+        for (var snap : snapshots.values()) {
+            var expr = member(outer, snap.varName);
+            var varName = "greedySnap" + gid + "_" + idx++;
+            if (snap.list) {
+                writeListSizeSnapshot(varName, expr);
+            } else {
+                writeScalarSnapshot(varName, snap.type, expr);
+            }
+        }
+        w.append("int %s = ts.mark();", suffixMark);
+        w.append("try {");
+        writeSeqNodes(seq, loopIndex + 1, outer);
+        w.append("break;");
+        w.down();
+        writeCatch(gid);
+        w.append("ts.reset(%s);", suffixMark);
+        idx = 0;
+        for (var snap : snapshots.values()) {
+            var expr = member(outer, snap.varName);
+            var varName = "greedySnap" + gid + "_" + idx++;
+            if (snap.list) {
+                writeListRestore(varName, expr);
+            } else {
+                writeScalarRestore(expr, varName);
+            }
+        }
+        if (regex.isStar()) {
+            w.append("if (%s) {", intListEmptyExpr(marks));
+        } else {
+            w.append("if (%s.size() <= 1) {", marks);
+        }
+        writeRethrow(gid);
+        w.append("}");
+        var before = "greedyBefore" + gid;
+        var sizeBefore = "greedySize" + gid;
+        writeIntListPop(marks, before);
+        writeIntListPop(sizes, sizeBefore);
+        w.append("ts.reset(%s);", before);
+        writeListRestore(sizeBefore, loopExpr);
+        w.append("}"); //catch
+        w.append("}"); //while true
+    }
+
+    void writeLoopBody(Node body) {
+        body.accept(this, null);
     }
 
     static String joinArgs(Name name) {
