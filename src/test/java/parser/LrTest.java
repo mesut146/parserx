@@ -37,10 +37,8 @@ public class LrTest {
 
 
     @Test
-    @Ignore
     public void itself() throws Exception {
-        //var path = new File("./src/main/grammar/parserx.g");
-        var path = new File("./src/main/grammar/parserx-lr.g");
+        var path = new File("./src/main/grammar/parserx.g");
         Tree tree = Tree.makeTree(path);
         tree.options.outDir = Env.dotDir().getAbsolutePath();
         EpsilonTrimmer.trim(tree);

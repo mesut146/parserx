@@ -44,7 +44,8 @@ public class LLDfaTest {
     @Test
     @Ignore
     public void java() throws Exception {
-        //todo
+        //JavaParser.g is a full ambiguous Java grammar; the LL factor/decision
+        //builder currently explodes on memberDeclaration (state space too large)
         Builder.tree("java/JavaParser.g")
                 .file(Env.getResFile("java/a.java.res").getAbsolutePath())
                 .checkCC();
@@ -293,6 +294,7 @@ public class LLDfaTest {
     @Test
     @Ignore
     public void greedy() throws Exception {
+        //greedy-opt2 needs cross-rule greedy normalization (see tmp/greedy.md)
 //        DescTester.check2(Builder.tree("lldfa/greedy-opt.g").rule("E")
 //                .input("ax", "")
 //                .input("aax", ""));

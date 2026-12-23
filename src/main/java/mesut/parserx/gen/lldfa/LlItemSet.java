@@ -96,7 +96,14 @@ public class LlItemSet extends ItemSetBase<LlItem> {
     }
 
     boolean common(Name s1, Name s2) {
-        return FactorHelper.hasCommon(s1, s2, tree);
+        var a = treeInfo.firstTokens(s1, tree);
+        if (a.isEmpty()) return false;
+        var b = treeInfo.firstTokens(s2, tree);
+        if (b.isEmpty()) return false;
+        for (var tok : a) {
+            if (b.contains(tok)) return true;
+        }
+        return false;
     }
 
     boolean isFactor(LlItem item, int i, boolean checkConsecutive) {
@@ -130,7 +137,7 @@ public class LlItemSet extends ItemSetBase<LlItem> {
     }
 
     List<Name> symbols() {
-        var res = new ArrayList<Name>();
+        var res = new LinkedHashSet<Name>();
         for (var item : all) {
             for (int i = item.dotPos; i < item.rhs.size(); i++) {
                 if (i > item.dotPos && !FirstSet.canBeEmpty(item.getNode(i - 1), tree)) break;
@@ -139,7 +146,7 @@ public class LlItemSet extends ItemSetBase<LlItem> {
                 res.add(ItemSetBase.sym(node));
             }
         }
-        return res;
+        return new ArrayList<>(res);
     }
 
     public void closure(LlItem item) {

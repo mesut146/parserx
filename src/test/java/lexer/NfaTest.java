@@ -123,7 +123,6 @@ public class NfaTest {
     }
 
     @Test
-    @Ignore
     public void minimizeMy() throws Exception {
         NFA dfa = NFA.read(Env.getResFile("fsm/min.dfa"));
         dfa.dump();

@@ -12,6 +12,8 @@ public class TreeInfo {
     //per generation id sources, avoids static counters
     private int stateId = 0;
     private int itemId = 0;
+    //cache FIRST token sets for symbols; tree is fixed while building a parser
+    private final Map<Name, Set<Name>> firstTokens = new HashMap<>();
 
     public int nextStateId() {
         return stateId++;
@@ -19,6 +21,15 @@ public class TreeInfo {
 
     public int nextItemId() {
         return itemId++;
+    }
+
+    public Set<Name> firstTokens(Name name, Tree tree) {
+        var res = firstTokens.get(name);
+        if (res == null) {
+            res = FirstSet.tokens(name, tree);
+            firstTokens.put(name, res);
+        }
+        return res;
     }
 
     public static TreeInfo make(Tree tree) {
