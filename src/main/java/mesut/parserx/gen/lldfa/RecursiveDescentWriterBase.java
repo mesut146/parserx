@@ -297,7 +297,7 @@ public abstract class RecursiveDescentWriterBase extends BaseVisitor<Void, Void>
     void collectSuffixFields(Node node, Map<String, FieldSnap> res) {
         if (node.isName() || node instanceof Factored) {
             if (node.astInfo.isInLoop) return;
-            addField(res, node.astInfo.varName, node.astInfo.nodeType, false);
+            addField(res, node.astInfo.varName, fieldType(node), false);
         } else if (node.isRegex()) {
             var regex = node.asRegex();
             Node ch = regex.node;
@@ -318,7 +318,7 @@ public abstract class RecursiveDescentWriterBase extends BaseVisitor<Void, Void>
 
     void collectScalar(Node node, Map<String, FieldSnap> res) {
         if (node.isName() || node instanceof Factored) {
-            addField(res, node.astInfo.varName, node.astInfo.nodeType, false);
+            addField(res, node.astInfo.varName, fieldType(node), false);
         } else if (node.isRegex()) {
             collectScalar(node.asRegex().node, res);
         } else if (node.isGroup()) {
@@ -328,6 +328,17 @@ public abstract class RecursiveDescentWriterBase extends BaseVisitor<Void, Void>
         } else if (node.isOr()) {
             for (var ch : node.asOr()) collectScalar(ch, res);
         }
+    }
+
+    //fully qualified type for snapshot declaration
+    AstType fieldType(Node node) {
+        if (node.isName()) {
+            return astTypeFor(node.asName());
+        }
+        if (node instanceof Factored) {
+            return astTypeFor(((Factored) node).original);
+        }
+        return node.astInfo.nodeType;
     }
 
     void addField(Map<String, FieldSnap> res, String varName, AstType type, boolean list) {

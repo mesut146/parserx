@@ -139,6 +139,17 @@ public class LLDfaTest {
     }
 
     @Test
+    public void greedyLoopOverRule() throws Exception {
+        Builder.tree("lldfa/greedy-loop2.g")
+                .rule("E")
+                .input("aax", "E#1{A#1{'a'}, B#1{'a'}, 'x'}")
+                .input("aaax", "E#1{['a'], A#1{'a'}, B#1{'a'}, 'x'}")
+                .input("acx", "E#1{A#1{'a'}, B#2{'c'}, 'x'}")
+                .input("ay", "E#2{'a', 'y'}")
+                .check();
+    }
+
+    @Test
     public void ambiguity() throws IOException {
         var ambiguous = Env.tree("lldfa/ambiguous.g");
         new GroupHoister(ambiguous).normalize();
