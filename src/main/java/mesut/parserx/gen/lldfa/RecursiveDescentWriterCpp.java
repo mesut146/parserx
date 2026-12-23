@@ -30,12 +30,18 @@ public class RecursiveDescentWriterCpp extends RecursiveDescentWriterBase {
     }
 
     @Override
-    protected void writeAssign(String target, String rhs, boolean isLoop) {
-        if (isLoop) {
-            w.append("%s.push_back(%s);", target, rhs);
-        } else {
-            w.append("%s = %s;", target, rhs);
-        }
+    protected void assign(String target, String rhs) {
+        w.append("%s = %s;", target, rhs);
+    }
+
+    @Override
+    protected void addToList(String target, String rhs) {
+        w.append("%s.push_back(%s);", target, rhs);
+    }
+
+    @Override
+    protected void setParent(String child, String parent) {
+        w.append("%s->parent = %s;", child, parent);
     }
 
     @Override

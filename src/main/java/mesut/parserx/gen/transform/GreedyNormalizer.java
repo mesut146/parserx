@@ -15,14 +15,14 @@ import java.util.Set;
 public class GreedyNormalizer extends Transformer {
     Tree tree;
     boolean modified;
-    Puller puller;
+    FactorPuller puller;
     CountingMap2<RuleDecl, Name> factorCount = new CountingMap2<>();
     int ruleCount = 0;
 
     public GreedyNormalizer(Tree tree) {
         super(tree);
         this.tree = tree;
-        this.puller = new Puller(tree);
+        this.puller = new FactorPuller(tree);
     }
 
     public static TailInfo hasGreedyTail(Node node, final Set<Name> first, Tree tree) {
@@ -74,13 +74,13 @@ public class GreedyNormalizer extends Transformer {
 
             sym.list.add(sym.sym);
             Node cur = a;
-            List<Puller.PullInfo> infos = new ArrayList<>();
+            List<FactorPuller.PullInfo> infos = new ArrayList<>();
             List<Node> factors = new ArrayList<>();
             for (Node node : sym.list) {
                 if (node.isOptional() || node.isStar()) {
                     continue;
                 }
-                Puller.PullInfo info;
+                FactorPuller.PullInfo info;
                 Node f = node.copy();
                 f.astInfo = new AstInfo();
                 f.astInfo.isFactor = true;
@@ -221,7 +221,7 @@ public class GreedyNormalizer extends Transformer {
                 return info;
             }
             if (FirstSet.canBeEmpty(b, tree)) {
-                //Epsilons.trimInfo(b,tree);
+                //EpsilonSplitter.trimInfo(b,tree);
                 return a.accept(this, arg);
             } else {
                 return null;

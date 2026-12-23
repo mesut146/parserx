@@ -1,6 +1,5 @@
 package mesut.parserx.gen.lr;
 
-import mesut.parserx.gen.FirstSet;
 import mesut.parserx.gen.ItemBase;
 import mesut.parserx.nodes.*;
 
@@ -54,17 +53,7 @@ public class LrItem extends ItemBase {
 
     //first set of follow of dot node
     public Set<Name> follow(Tree tree, int pos) {
-        if (pos + 1 == rhs.size()) {
-            //last node takes parent la
-            return lookAhead;
-        }
-        var rest = new Sequence(rhs.list.subList(pos + 1, rhs.size()));
-        var res = FirstSet.tokens(rest, tree);
-        if (FirstSet.canBeEmpty(rest, tree)) {
-            //no end, parent la is carried
-            res.addAll(lookAhead);
-        }
-        return res;
+        return followAfter(tree, pos, lookAhead);
     }
 
     @Override

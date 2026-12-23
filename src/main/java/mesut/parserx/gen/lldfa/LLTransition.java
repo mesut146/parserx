@@ -6,12 +6,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class LLTransition {
-    ItemSet from;
-    ItemSet target;
+    LlItemSet from;
+    LlItemSet target;
     Node symbol;
     List<ItemPair> pairs = new ArrayList<>();
 
-    public LLTransition(ItemSet from, ItemSet target, Node symbol) {
+    public LLTransition(LlItemSet from, LlItemSet target, Node symbol) {
         this.from = from;
         this.symbol = symbol;
         this.target = target;
@@ -27,10 +27,10 @@ public class LLTransition {
     }
 
     public static class ItemPair {
-        public Item origin;
-        public Item target;
+        public LlItem origin;
+        public LlItem target;
 
-        public ItemPair(Item origin, Item target) {
+        public ItemPair(LlItem origin, LlItem target) {
             this.origin = origin;
             this.target = target;
         }

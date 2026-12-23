@@ -1,5 +1,6 @@
 package mesut.parserx.gen;
 
+import mesut.parserx.nodes.Name;
 import mesut.parserx.nodes.Node;
 import mesut.parserx.nodes.RuleDecl;
 import mesut.parserx.nodes.Sequence;
@@ -7,10 +8,12 @@ import mesut.parserx.nodes.Tree;
 
 import java.util.AbstractMap;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
-//common part of ll(Item) and lr(LrItem) items
+//common part of ll(LlItem) and lr(LrItem) items
 public abstract class ItemBase {
     public RuleDecl rule;
     public Sequence rhs;
@@ -64,6 +67,26 @@ public abstract class ItemBase {
             }
         }
         return list;
+    }
+
+    //first tokens after pos, plus lookAhead when the suffix can be empty
+    protected Set<Name> followAfter(Tree tree, int pos, Set<Name> lookAhead) {
+        var res = new HashSet<Name>();
+        var allEmpty = true;
+        for (int i = pos + 1; i < rhs.size(); ) {
+            var node = rhs.get(i);
+            res.addAll(FirstSet.tokens(node, tree));
+            if (FirstSet.canBeEmpty(node, tree)) {
+                i++;
+            } else {
+                allEmpty = false;
+                break;
+            }
+        }
+        if (allEmpty) {
+            res.addAll(lookAhead);
+        }
+        return res;
     }
 
     //rule with dot at the current position

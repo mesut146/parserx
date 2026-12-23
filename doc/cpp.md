@@ -119,8 +119,10 @@ token{
 
 - `-test` is only supported for Java output; for C++ it prints a warning and is skipped.
 - `-package` is a Java option; use `-namespace` for C++.
-- In the generated AST, alternative classes carry a `holder` pointer to their owning
-  rule node. General parent pointers are not generated.
+- In the generated AST, all rule and alternative classes derive from a generated `Node`
+  base class with a `parent` pointer. Alternative classes also keep a typed `holder`
+  pointer to their owning rule node, and the parser links child nodes to their parents
+  as it builds the tree.
 - Modes, `skip`, `more`, token actions and lexer members are supported by the C++
   lexer. The C++ namespace of the generated code is controlled by `-namespace`.
 - The C++ lexer reads the whole input into memory before lexing.

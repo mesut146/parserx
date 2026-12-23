@@ -2,7 +2,6 @@ package mesut.parserx.gen.lr;
 
 import mesut.parserx.gen.TreeInfo;
 import mesut.parserx.gen.ItemSetBase;
-import mesut.parserx.gen.lldfa.ItemSet;
 import mesut.parserx.nodes.Name;
 import mesut.parserx.nodes.Node;
 
@@ -54,7 +53,7 @@ public class LrItemSet extends ItemSetBase<LrItem> {
     }
 
     //LR closure expands every rule at the dot and then computes lookaheads for all
-    //non-kernel items; the LL ItemSet closure uses a different selective strategy.
+    //non-kernel items; the LL item set closure uses a different selective strategy.
     public void closure() {
         //System.out.println("closure " + stateId);
         for (var item : kernel) {

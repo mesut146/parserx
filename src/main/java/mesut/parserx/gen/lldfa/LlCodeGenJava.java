@@ -30,7 +30,7 @@ public class LlCodeGenJava {
 
     public void gen() throws IOException {
         new RecursionHandler(tree).handleAll();
-        ItemSet.forceClosure = false;
+        LlItemSet.forceClosure = false;
         builder = new LLDfaBuilder(tree);
         builder.factor();
         ParserUtils.genTokenType(tree);

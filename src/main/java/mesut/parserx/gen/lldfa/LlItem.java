@@ -7,22 +7,24 @@ import mesut.parserx.utils.Debug;
 
 import java.util.*;
 
-public class Item extends ItemBase {
+public class LlItem extends ItemBase {
     public Set<Name> lookAhead = new TreeSet<>();
     public Set<Integer> ids = new TreeSet<>();
-    public Set<ItemSet> gotoSet = new HashSet<>();
+    public Set<LlItemSet> gotoSet = new HashSet<>();
     public boolean[] closured;
-    public List<Item> parents = new ArrayList<>();//the ones created us
-    public Set<Item> prev = new LinkedHashSet<>();//prev item
-    public HashSet<Item> firstParents = new HashSet<>();
+    public List<LlItem> parents = new ArrayList<>();//the ones created us
+    public Set<LlItem> prev = new LinkedHashSet<>();//prev item
+    public HashSet<LlItem> firstParents = new HashSet<>();
+    //item is part of a factor expansion and must use normal transitions
+    public boolean inFactor = false;
 
-    public Item(RuleDecl rule, int dotPos, int id) {
+    public LlItem(RuleDecl rule, int dotPos, int id) {
         super(rule, dotPos);
         ids.add(id);
         closured = new boolean[rhs.size()];
     }
 
-    public Item(Item item, int dotPos, int id) {
+    public LlItem(LlItem item, int dotPos, int id) {
         this(item.rule, dotPos, id);
         this.lookAhead.addAll(item.lookAhead);
         this.gotoSet = item.gotoSet;
@@ -30,6 +32,7 @@ public class Item extends ItemBase {
         this.prev.add(item);
         this.first = item.first;
         this.firstParents = item.firstParents;
+        this.inFactor = item.inFactor;
     }
 
     //dot end or rest is empty
@@ -70,22 +73,7 @@ public class Item extends ItemBase {
         if (getNode(pos).isStar()) {
             res.addAll(FirstSet.tokens(getNode(pos), tree));
         }
-        var allEmpty = true;
-        for (int i = pos + 1; i < rhs.size(); ) {
-            Node node = rhs.get(i);
-            res.addAll(FirstSet.tokens(node, tree));
-            if (FirstSet.canBeEmpty(node, tree)) {
-                i++;
-                //look next node
-            } else {
-                allEmpty = false;
-                break;
-            }
-        }
-        if (allEmpty) {
-            //no end,la is carried
-            res.addAll(lookAhead);
-        }
+        res.addAll(followAfter(tree, pos, lookAhead));
         return res;
     }
 
@@ -94,7 +82,7 @@ public class Item extends ItemBase {
         if (this == other) return true;
         if (other == null || getClass() != other.getClass()) return false;
 
-        var item = (Item) other;
+        var item = (LlItem) other;
         return isSame(item) && lookAhead.equals(item.lookAhead);
     }
 

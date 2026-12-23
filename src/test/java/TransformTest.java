@@ -61,7 +61,7 @@ public class TransformTest {
     public void factor() throws IOException {
         var tree = Env.tree("factor/single.g");
         new AstGen(tree).gen();
-        var puller = new Puller(tree);
+        var puller = new FactorPuller(tree);
         var res = new Name("A").accept(puller, new Name("a", true));
 
         Assert.assertNotNull(res.zero);

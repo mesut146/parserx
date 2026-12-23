@@ -71,14 +71,37 @@ public class AstGen extends BaseVisitor<Void, Void> {
     }
 
     void initReservedNames() {
+        reservedNames.add("which");
+        reservedNames.add("holder");
+        reservedNames.add("parent");
+        reservedNames.add(astNodeClass(tree));
         if (target != Lang.CPP) return;
         for (var decl : tree.rules) {
             reservedNames.add(decl.baseName() + tree.options.nodeSuffix);
         }
         reservedNames.add(tree.options.tokenClass);
         reservedNames.add(tree.options.astClass);
-        reservedNames.add("which");
-        reservedNames.add("holder");
+    }
+
+    //base class name for generated ast nodes, avoids colliding with rule names
+    public static String astNodeClass(Tree tree) {
+        var name = "Node";
+        while (conflicts(tree, name)) {
+            name += "_";
+        }
+        return name;
+    }
+
+    static boolean conflicts(Tree tree, String name) {
+        if (name.equals(tree.options.astClass) || name.equals(tree.options.tokenClass)) {
+            return true;
+        }
+        for (var decl : tree.rules) {
+            if ((decl.baseName() + tree.options.nodeSuffix).equals(name)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override
@@ -88,10 +111,7 @@ public class AstGen extends BaseVisitor<Void, Void> {
             if (ch.isEpsilon()) continue;
             ch.astInfo.which = Optional.of(id);
             ch.astInfo.altType = new AstType(curRule.retType, "Alt" + id);
-            var altName = altVar(ch);
-            if (target == Lang.CPP) {
-                altName = cppName(curRule.retType.toString(), altName);
-            }
+            var altName = uniqueName(curRule.retType.toString(), altVar(ch));
             ch.astInfo.varName = altName;
             ch.astInfo.outerVar = outer;
             outer = ch.astInfo.varName;
@@ -135,18 +155,17 @@ public class AstGen extends BaseVisitor<Void, Void> {
         if (name.astInfo.varName != null) return name.astInfo.varName;
         int i = varCount.get(outerCls.toString(), name.name);
         var res = i == 1 ? name.name : name.name + i;
-        if (target == Lang.CPP) {
-            res = cppName(outerCls.toString(), res);
-        }
-        return res;
+        return uniqueName(outerCls.toString(), res);
     }
 
-    //avoid member names that hide a class/type in c++
-    String cppName(String scope, String base) {
+    //avoid reserved/generated member names and collisions
+    String uniqueName(String scope, String base) {
         String res = base;
         var used = usedNames.computeIfAbsent(scope, k -> new HashSet<>());
-        while (reservedNames.contains(res) || res.matches("Alt\\d+") || !used.add(res)) {
+        boolean cppAlt = target == Lang.CPP && res.matches("Alt\\d+");
+        while (reservedNames.contains(res) || cppAlt || !used.add(res)) {
             res += "_";
+            cppAlt = target == Lang.CPP && res.matches("Alt\\d+");
         }
         return res;
     }

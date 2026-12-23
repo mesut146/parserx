@@ -64,7 +64,6 @@ public class LrDFAGen {
         tree.prepare();
         new GroupHoister(tree).normalize();
         LrUtils.epsilon_ref(tree);
-        //LrUtils.epsilon_duplicate(tree);
         LrUtils.plus(tree, true);
 
         makeStart();

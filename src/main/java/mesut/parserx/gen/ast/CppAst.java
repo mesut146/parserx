@@ -39,6 +39,13 @@ public class CppAst extends AbstractAstEmitter {
 
         astWriter.append("class %s{", options.astClass);
         astWriter.append("public:");
+        var base = AstGen.astNodeClass(tree);
+        astWriter.append("class %s{", base);
+        astWriter.append("public:");
+        astWriter.append("%s* parent = nullptr;", base);
+        astWriter.down();
+        astWriter.append("};");
+        astWriter.append("");
         //forwards
         for (RuleDecl decl : tree.rules) {
             astWriter.append("class %s;", decl.retType.name);
@@ -85,7 +92,7 @@ public class CppAst extends AbstractAstEmitter {
 
     @Override
     protected void ruleStart(RuleDecl decl) {
-        astWriter.append("class %s{", decl.retType.name);
+        astWriter.append("class %s : public %s{", decl.retType.name, AstGen.astNodeClass(tree));
         astWriter.append("public:");
         astWriter.append("%s();", decl.retType.name);//ctor
         if (decl.rhs.isOr()) {
@@ -106,7 +113,7 @@ public class CppAst extends AbstractAstEmitter {
     @Override
     protected void altStart(RuleDecl decl, Node alt) {
         String typeName = alt.astInfo.altType.name;
-        astWriter.append("class %s{", typeName);
+        astWriter.append("class %s : public %s{", typeName, AstGen.astNodeClass(tree));
         astWriter.append("public:");
         astWriter.append("%s();", typeName);
         astWriter.append("%s* holder;", new AstType(options.astClass, curRule).cpp());
@@ -121,7 +128,6 @@ public class CppAst extends AbstractAstEmitter {
 
     @Override
     protected void ruleEnd(RuleDecl decl) {
-        //todo create parent
         astWriter.append("std::string toString();");
         astWriter.down();
         astWriter.append("};");

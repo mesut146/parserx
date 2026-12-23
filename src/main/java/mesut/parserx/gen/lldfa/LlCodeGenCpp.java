@@ -32,7 +32,7 @@ public class LlCodeGenCpp {
 
     public void gen() throws IOException {
         new RecursionHandler(tree).handleAll();
-        ItemSet.forceClosure = false;
+        LlItemSet.forceClosure = false;
         builder = new LLDfaBuilder(tree);
         builder.factor();
         indexMap = ParserGen.indexRules(builder);

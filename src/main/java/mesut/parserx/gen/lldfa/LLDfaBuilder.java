@@ -23,20 +23,20 @@ import static mesut.parserx.gen.ParserUtils.EOF;
 public class LLDfaBuilder {
     public Tree tree;
     TreeInfo treeInfo;
-    Map<Name, ItemSet> firstSets = new HashMap<>();
-    Map<Name, Set<ItemSet>> rules = new LinkedHashMap<>();
-    Set<ItemSet> all;
-    Queue<ItemSet> queue = new LinkedList<>();
+    Map<Name, LlItemSet> firstSets = new HashMap<>();
+    Map<Name, Set<LlItemSet>> rules = new LinkedHashMap<>();
+    Set<LlItemSet> all;
+    Queue<LlItemSet> queue = new LinkedList<>();
     public List<Conflict> conflicts = new ArrayList<>();
 
     public LLDfaBuilder(Tree tree) {
         this.tree = tree;
     }
 
-    static boolean isSame(ItemSet set, ItemSet set2) {
+    static boolean isSame(LlItemSet set, LlItemSet set2) {
         //if (isFinal(set) || isFinal(set2)) return false;//why not finals?
         if (set.transitions.size() != set2.transitions.size()) return false;
-        var map = new HashMap<Node, ItemSet>();
+        var map = new HashMap<Node, LlItemSet>();
         for (var tr : set.transitions) {
             map.put(tr.symbol, tr.target);
         }
@@ -47,7 +47,7 @@ public class LLDfaBuilder {
         return true;
     }
 
-    public static void dot(PrintWriter w, Set<ItemSet> all) {
+    public static void dot(PrintWriter w, Set<LlItemSet> all) {
         w.println("digraph G{");
         w.println("rankdir = TD");
         w.println("ratio=\"fill\";");
@@ -166,7 +166,7 @@ public class LLDfaBuilder {
     }
 
     //more than one alternative can complete in the same state
-    void checkFinalAlts(Name rule, ItemSet set, Set<String> seen) {
+    void checkFinalAlts(Name rule, LlItemSet set, Set<String> seen) {
         var alts = new TreeSet<Integer>();
         for (var item : set.all) {
             if (item.isReduce(tree) && item.rule.ref.equals(rule) && item.lookAhead.contains(EOF) && item.first) {
@@ -179,7 +179,7 @@ public class LLDfaBuilder {
     }
 
     //two shifts from the same state reach different alternatives with the same token
-    void checkShiftAlts(Name rule, ItemSet set, Set<String> seen) {
+    void checkShiftAlts(Name rule, LlItemSet set, Set<String> seen) {
         var map = new HashMap<Name, Set<Integer>>();
         for (var tr : set.transitions) {
             var alt = tr.target.which.orElse(0);
@@ -281,7 +281,7 @@ public class LLDfaBuilder {
 
         Log.log(Level.FINE, "building " + rule + " in " + tree.file.getName());
 
-        var firstSet = new ItemSet(treeInfo);
+        var firstSet = new LlItemSet(treeInfo);
         firstSets.put(rule, firstSet);
         Set<Name> la;
         if (rule.equals(tree.start)) {
@@ -292,7 +292,7 @@ public class LLDfaBuilder {
             la.add(ParserUtils.EOF);
         }
         for (var firstDecl : treeInfo.ruleMap.get(rule)) {
-            var firstItem = new Item(firstDecl, 0, treeInfo.nextItemId());
+            var firstItem = new LlItem(firstDecl, 0, treeInfo.nextItemId());
             firstItem.first = true;
             firstItem.gotoSet.add(firstSet);
             firstItem.lookAhead.addAll(la);
@@ -329,19 +329,18 @@ public class LLDfaBuilder {
                         //direct transition to alt final state
                         makeAlt(item, sym.asName(), curSet);
                     } else {
-                        var target = new Item(item, newPos, treeInfo.nextItemId());
+                        var target = new LlItem(item, newPos, treeInfo.nextItemId());
                         addMap(map, sym, new LLTransition.ItemPair(item, target), curSet);
                     }
                 }
             }
             makeTrans(curSet, map);
         }
-        //mergeSameSets();
         rules.put(rule, all);
     }
 
-    void makeAlt(Item item, Name sym, ItemSet curSet) {
-        var targetSet = new ItemSet(treeInfo);
+    void makeAlt(LlItem item, Name sym, LlItemSet curSet) {
+        var targetSet = new LlItemSet(treeInfo);
         targetSet.noClosure = true;
         targetSet.alreadyGenReduces = true;
         var alt = findAltEarly(item);
@@ -349,13 +348,13 @@ public class LLDfaBuilder {
             targetSet.which = Optional.of(alt);
         }
 //        if (item.first) {
-//            var target = new Item(item, item.rhs.size());
+//            var target = new LlItem(item, item.rhs.size());
 //            targetSet.addItem(target);
 //        }
 //        else {
 //            if (item.firstParents.size() == 1) {
 //                var p = item.firstParents.iterator().next();
-//                var target = new Item(p, p.rhs.size());
+//                var target = new LlItem(p, p.rhs.size());
 //                targetSet.addItem(target);
 //            }
 //            else {
@@ -367,7 +366,7 @@ public class LLDfaBuilder {
         curSet.addTransition(new LLTransition(curSet, targetSet, sym));
     }
 
-    int findAltEarly(Item item) {
+    int findAltEarly(LlItem item) {
         var cur = item;
         while (true) {
             if (cur.first && cur.rule.which.isPresent()) {
@@ -386,7 +385,7 @@ public class LLDfaBuilder {
     }
 
 
-    Optional<Integer> findWhich(ItemSet target, Name curRule) {
+    Optional<Integer> findWhich(LlItemSet target, Name curRule) {
         var res = target.all.stream().filter(set -> isFinal(set, curRule)).findFirst();
         if (res.isPresent()) {
             return res.get().rule.which;
@@ -394,11 +393,11 @@ public class LLDfaBuilder {
         return Optional.empty();
     }
 
-    boolean isFinal(Item item, Name curRule) {
+    boolean isFinal(LlItem item, Name curRule) {
         return item.isReduce(tree) && item.rule.ref.equals(curRule) && item.lookAhead.contains(EOF) && item.first;
     }
 
-    void addMap(Map<Node, LLTransition> map, Node sym, LLTransition.ItemPair pair, ItemSet from) {
+    void addMap(Map<Node, LLTransition> map, Node sym, LLTransition.ItemPair pair, LlItemSet from) {
         var tr = map.get(sym);
         if (tr == null) {
             tr = new LLTransition(from, null, sym);
@@ -407,10 +406,10 @@ public class LLDfaBuilder {
         tr.pairs.add(pair);
     }
 
-    void makeTrans(ItemSet curSet, Map<Node, LLTransition> map) {
+    void makeTrans(LlItemSet curSet, Map<Node, LLTransition> map) {
         for (var e : map.entrySet()) {
             var tr = e.getValue();
-            var targetSet = new ItemSet(treeInfo);
+            var targetSet = new LlItemSet(treeInfo);
             targetSet.addAll(tr.pairs.stream().map(pair -> pair.target).collect(Collectors.toList()));
             targetSet.addAll(targetSet.collectReduceItems());
             targetSet.alreadyGenReduces = true;
@@ -433,7 +432,7 @@ public class LLDfaBuilder {
     }
 
     //find a set that has same kernel
-    ItemSet findSimilar(List<Item> target) {
+    LlItemSet findSimilar(List<LlItem> target) {
         return ItemSetBase.findSimilar(target, all, (i1, i2) -> i1.isSame(i2));
     }
 

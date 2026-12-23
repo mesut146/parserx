@@ -47,7 +47,6 @@ public class Bootstrap {
 
     @Test
     public void itself() throws Exception {
-        //Item.printLa = false;
         File grammar = new File("./src/main/grammar/parserx.g");
         Builder.tree(Tree.makeTree(grammar)).rule("tree")
                 .dump()

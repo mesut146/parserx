@@ -11,12 +11,12 @@ import java.util.HashSet;
 import java.util.List;
 
 //pull sym from node
-public class Puller extends BaseVisitor<Puller.PullInfo, Name> {
+public class FactorPuller extends BaseVisitor<FactorPuller.PullInfo, Name> {
     public HashSet<RuleDecl> declSet = new HashSet<>();//new rules produced by this class
     Tree tree;
     HashMap<String, PullInfo> cache = new HashMap<>();
 
-    public Puller(Tree tree) {
+    public FactorPuller(Tree tree) {
         this.tree = tree;
     }
 
@@ -154,7 +154,7 @@ public class Puller extends BaseVisitor<Puller.PullInfo, Name> {
             //A empty,B starts
             //A B=A_noe B | A_eps B
             //A_noe B | a A_eps B(a) | A_eps B_no_a
-            var a1 = Epsilons.trimInfo(A, tree);
+            var a1 = EpsilonSplitter.trimInfo(A, tree);
             var pb = B.accept(this, sym);
             var s1 = a1.noEps == null ? null : Sequence.make(a1.noEps, B.copy());
             //Node s2 = a1.eps.isEpsilon() ? pb.one : new Sequence(a1.eps, pb.one);

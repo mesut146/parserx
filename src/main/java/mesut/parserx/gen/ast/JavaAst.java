@@ -39,6 +39,10 @@ public class JavaAst extends AbstractAstEmitter {
 
         w.append("public class %s{", options.astClass);
         printTokenHelper();
+        var base = AstGen.astNodeClass(tree);
+        w.append("public static class %s{", base);
+        w.append("public %s parent;", base);
+        w.append("}");
     }
 
     @Override
@@ -62,7 +66,7 @@ public class JavaAst extends AbstractAstEmitter {
 
     @Override
     protected void ruleStart(RuleDecl decl) {
-        w.append("public static class %s{", decl.retType.name);
+        w.append("public static class %s extends %s{", decl.retType.name, AstGen.astNodeClass(tree));
     }
 
     @Override
@@ -72,7 +76,7 @@ public class JavaAst extends AbstractAstEmitter {
 
     @Override
     protected void altStart(RuleDecl decl, Node alt) {
-        w.append("public static class %s{", alt.astInfo.altType.name);
+        w.append("public static class %s extends %s{", alt.astInfo.altType.name, AstGen.astNodeClass(tree));
         //holder ref
         w.append("%s holder;", curRule);
     }

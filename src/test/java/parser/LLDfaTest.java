@@ -82,6 +82,35 @@ public class LLDfaTest {
     }
 
     @Test
+    public void factorClosure() throws Exception {
+        Builder.tree("lldfa/factor_nested.g")
+                .rule("E")
+                .input("abx", "E#1{A#1{'a', 'b'}, 'x'}")
+                .input("aby", "E#2{A#1{'a', 'b'}, 'y'}")
+                .input("acx", "E#1{A#2{'a', 'c'}, 'x'}")
+                .input("acy", "E#2{A#2{'a', 'c'}, 'y'}")
+                .rule("F")
+                .input("abzx", "F#1{G{H#1{'a', 'b'}, 'z'}, 'x'}")
+                .input("abzy", "F#2{G{H#1{'a', 'b'}, 'z'}, 'y'}")
+                .input("aczx", "F#1{G{H#2{'a', 'c'}, 'z'}, 'x'}")
+                .input("aczy", "F#2{G{H#2{'a', 'c'}, 'z'}, 'y'}")
+                .check();
+    }
+
+    @Test
+    public void leftPrimary() throws Exception {
+        Builder.tree("lldfa/left-primary.g")
+                .rule("A")
+                .input("x", "A#3{'x'}")
+                .input("xa", "A#1{A#3{'x'}, 'a'}")
+                .input("yb", "A#2{B#2{'y'}, 'b'}")
+                .input("zcb", "A#2{B#1{C#2{'z'}, 'c'}, 'b'}")
+                .input("xdcb", "A#2{B#1{C#1{A#3{'x'}, 'd'}, 'c'}, 'b'}")
+                .input("xadcb", "A#2{B#1{C#1{A#1{A#3{'x'}, 'a'}, 'd'}, 'c'}, 'b'}")
+                .check();
+    }
+
+    @Test
     public void ambiguity() throws IOException {
         var ambiguous = Env.tree("lldfa/ambiguous.g");
         new GroupHoister(ambiguous).normalize();

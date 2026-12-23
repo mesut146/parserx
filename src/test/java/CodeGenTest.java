@@ -15,6 +15,9 @@ import javax.tools.JavaFileObject;
 import javax.tools.ToolProvider;
 import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.InvocationTargetException;
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -47,8 +50,10 @@ public class CodeGenTest {
         ParserGen.genLl(tree, Lang.JAVA);
 
         var ast = read(dir, "Ast.java");
-        Assert.assertTrue(ast.contains("public static class E{"));
-        Assert.assertTrue(ast.contains("public static class Alt1{"));
+        Assert.assertTrue(ast.contains("public static class Node{"));
+        Assert.assertTrue(ast.contains("public Node parent;"));
+        Assert.assertTrue(ast.contains("public static class E extends Node{"));
+        Assert.assertTrue(ast.contains("public static class Alt1 extends Node{"));
         Assert.assertTrue(ast.contains("E holder;"));
         Assert.assertTrue(ast.contains("public int which;"));
         Assert.assertTrue(ast.contains("public E E;"));
@@ -59,6 +64,9 @@ public class CodeGenTest {
         Assert.assertTrue(parser.contains("public Ast.E E()"));
         Assert.assertTrue(parser.contains("Ast.E.Alt1 alt1 = new Ast.E.Alt1();"));
         Assert.assertTrue(parser.contains("alt1.holder = res;"));
+        Assert.assertTrue(parser.contains("alt1.parent = res;"));
+        Assert.assertTrue(parser.contains("alt1.E.parent = alt1;"));
+        Assert.assertTrue(parser.contains("alt1.E2.parent = alt1;"));
         Assert.assertTrue(parser.contains("res.which = 1;"));
 
         compileJava(dir);
@@ -73,9 +81,11 @@ public class CodeGenTest {
         ParserGen.genLl(tree, Lang.CPP);
 
         var ast = read(dir, "Ast.h");
-        Assert.assertTrue(ast.contains("class E{"));
+        Assert.assertTrue(ast.contains("class Node{"));
+        Assert.assertTrue(ast.contains("Node* parent = nullptr;"));
+        Assert.assertTrue(ast.contains("class E : public Node{"));
         Assert.assertTrue(ast.contains("class Alt1;"));
-        Assert.assertTrue(ast.contains("class Alt1{"));
+        Assert.assertTrue(ast.contains("class Alt1 : public Node{"));
         Assert.assertTrue(ast.contains("Alt1* alt1;"));
         Assert.assertTrue(ast.contains("int which;"));
         Assert.assertTrue(ast.contains("Ast::E* holder;"));
@@ -86,9 +96,12 @@ public class CodeGenTest {
         Assert.assertTrue(parser.contains("int Parser::decide(int ruleIndex)"));
         Assert.assertTrue(parser.contains("Ast::E::Alt1* alt1 = new Ast::E::Alt1();"));
         Assert.assertTrue(parser.contains("alt1->holder = res;"));
+        Assert.assertTrue(parser.contains("alt1->parent = res;"));
         Assert.assertTrue(parser.contains("res->alt1 = alt1;"));
         Assert.assertTrue(parser.contains("res->which = 1;"));
         Assert.assertTrue(parser.contains("alt1->E_ = arg;"));
+        Assert.assertTrue(parser.contains("alt1->E_->parent = alt1;"));
+        Assert.assertTrue(parser.contains("alt1->E2->parent = alt1;"));
         Assert.assertTrue(parser.contains("alt1->POW = ts.consume(Tokens::POW, \"POW\");"));
 
         compileCpp(dir);
@@ -109,6 +122,58 @@ public class CodeGenTest {
             Assert.assertTrue(name + " should close namespace", text.contains("}"));
         }
         compileCpp(dir);
+    }
+
+    @Test
+    public void llJavaParentPointersRuntime() throws Exception {
+        var dir = dir("ll-java-parents");
+        var grammar = new File(dir, "parents.g");
+        Files.writeString(grammar.toPath(),
+                "token{\n" +
+                "  a: \"a\";\n" +
+                "  b: \"b\";\n" +
+                "}\n" +
+                "E: A B;\n" +
+                "A: a;\n" +
+                "B: b;\n");
+        var tree = Tree.makeTree(grammar);
+        tree.options.outDir = dir.getAbsolutePath();
+        ParserGen.genLl(tree, Lang.JAVA);
+
+        var runner = new File(dir, "ParentCheck.java");
+        Files.writeString(runner.toPath(),
+                "public class ParentCheck {\n" +
+                "  public static void main(String[] args) throws Exception {\n" +
+                "    Lexer l = new Lexer(new java.io.StringReader(\"ab\"));\n" +
+                "    Parser p = new Parser(l);\n" +
+                "    Ast.E root = p.E();\n" +
+                "    if (root.parent != null) throw new AssertionError(\"root parent must be null\");\n" +
+                "    if (root.A.parent != root) throw new AssertionError(\"A parent mismatch\");\n" +
+                "    if (root.B.parent != root) throw new AssertionError(\"B parent mismatch\");\n" +
+                "  }\n" +
+                "}\n");
+        compileJava(dir);
+        runJava(dir, "ParentCheck");
+    }
+
+    @Test
+    public void llJavaListParentPointers() throws Exception {
+        var dir = dir("ll-java-list-parents");
+        var grammar = new File(dir, "list.g");
+        Files.writeString(grammar.toPath(),
+                "token{\n" +
+                "  a: \"a\";\n" +
+                "}\n" +
+                "E: A*;\n" +
+                "A: a;\n");
+        var tree = Tree.makeTree(grammar);
+        tree.options.outDir = dir.getAbsolutePath();
+        ParserGen.genLl(tree, Lang.JAVA);
+        var parser = read(dir, "Parser.java");
+        Assert.assertTrue(parser.contains("Ast.A parentNode1 = A();"));
+        Assert.assertTrue(parser.contains("parentNode1.parent = res;"));
+        Assert.assertTrue(parser.contains(".add(parentNode1);"));
+        compileJava(dir);
     }
 
     @Test
@@ -209,6 +274,21 @@ public class CodeGenTest {
             var task = compiler.getTask(null, fileManager, diagnostics, options, null, units);
             if (!task.call()) {
                 throw new AssertionError("generated java failed to compile:\n" + diagnostics);
+            }
+        }
+    }
+
+    static void runJava(File dir, String mainClass) throws Exception {
+        var out = new File(dir, "out");
+        try (var cl = new URLClassLoader(new URL[]{out.toURI().toURL()})) {
+            var cls = cl.loadClass(mainClass);
+            var method = cls.getDeclaredMethod("main", String[].class);
+            try {
+                method.invoke(null, (Object) new String[0]);
+            } catch (InvocationTargetException e) {
+                var cause = e.getCause();
+                if (cause instanceof Exception) throw (Exception) cause;
+                throw e;
             }
         }
     }

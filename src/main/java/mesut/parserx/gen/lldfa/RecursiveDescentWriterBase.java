@@ -13,6 +13,7 @@ public abstract class RecursiveDescentWriterBase extends BaseVisitor<Void, Void>
     CodeWriter w;
     Tree tree;
     int index = 0;
+    int nodeCounter = 0;
     Node prev;
     RuleDecl curRule;
 
@@ -32,7 +33,11 @@ public abstract class RecursiveDescentWriterBase extends BaseVisitor<Void, Void>
 
     protected abstract String member(String obj, String field);
 
-    protected abstract void writeAssign(String target, String rhs, boolean isLoop);
+    protected abstract void assign(String target, String rhs);
+
+    protected abstract void addToList(String target, String rhs);
+
+    protected abstract void setParent(String child, String parent);
 
     protected abstract String tokenCall(Name name);
 
@@ -80,8 +85,20 @@ public abstract class RecursiveDescentWriterBase extends BaseVisitor<Void, Void>
     public Void visitFactored(Factored factored, Void arg) {
         var outer = factored.astInfo.outerVar;
         var target = member(outer, factored.astInfo.varName);
-        writeAssign(target, factored.name, factored.astInfo.isInLoop);
+        writeValue(target, factored.name, factored.original.isToken, astTypeFor(factored.original),
+                factored.astInfo.isInLoop, outer);
         return null;
+    }
+
+    //fully qualified ast type for local declarations
+    AstType astTypeFor(Name name) {
+        if (!name.isToken) {
+            var decl = tree.getRule(name);
+            if (decl != null && decl.retType != null) {
+                return decl.retType;
+            }
+        }
+        return name.astInfo.nodeType;
     }
 
     @Override
@@ -112,9 +129,30 @@ public abstract class RecursiveDescentWriterBase extends BaseVisitor<Void, Void>
         }
         var lhs = member(name.astInfo.outerVar, name.astInfo.varName);
         var rhs = name.isToken ? tokenCall(name) : ruleCall(name);
-        writeAssign(lhs, rhs, name.astInfo.isInLoop);
+        writeValue(lhs, rhs, name.isToken, astTypeFor(name), name.astInfo.isInLoop, name.astInfo.outerVar);
         if (name.action != null) {
             w.append(trimAction(name.action));
+        }
+    }
+
+    //assign a parsed value and link generated ast nodes to their parent
+    void writeValue(String target, String rhs, boolean isToken, AstType nodeType, boolean isLoop, String parent) {
+        if (isToken) {
+            if (isLoop) {
+                addToList(target, rhs);
+            } else {
+                assign(target, rhs);
+            }
+            return;
+        }
+        if (isLoop) {
+            var tmp = "parentNode" + (++nodeCounter);
+            w.append("%s %s = %s;", typeRef(nodeType), tmp, rhs);
+            setParent(tmp, parent);
+            addToList(target, tmp);
+        } else {
+            assign(target, rhs);
+            setParent(target, parent);
         }
     }
 
@@ -150,6 +188,7 @@ public abstract class RecursiveDescentWriterBase extends BaseVisitor<Void, Void>
         w.append("%s %s = new %s();", typeRef(type), varName, typeName(type));
         w.append("%s = res;", member(varName, "holder"));
         w.append("%s = %s;", member("res", varName), varName);
+        setParent(varName, "res");
         w.append("%s = %s;", member("res", "which"), seq.astInfo.which.get());
     }
 

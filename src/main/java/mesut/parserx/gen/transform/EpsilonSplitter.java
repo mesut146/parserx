@@ -6,15 +6,15 @@ import mesut.parserx.nodes.*;
 
 import java.util.ArrayList;
 
-public class Epsilons extends BaseVisitor<Epsilons.Info, Void> {
+public class EpsilonSplitter extends BaseVisitor<EpsilonSplitter.Info, Void> {
     Tree tree;
 
-    public Epsilons(Tree tree) {
+    public EpsilonSplitter(Tree tree) {
         this.tree = tree;
     }
 
     public static Info trimInfo(Node node, Tree tree) {
-        return new Epsilons(tree).trim(node);
+        return new EpsilonSplitter(tree).trim(node);
     }
 
     //copy decl args with names

@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.BiPredicate;
 
-//common part of ll(ItemSet) and lr(LrItemSet) item sets
+//common part of ll(LlItemSet) and lr(LrItemSet) item sets
 public abstract class ItemSetBase<T extends ItemBase> {
     public Set<T> kernel = new HashSet<>();
     public List<T> all = new ArrayList<>();
