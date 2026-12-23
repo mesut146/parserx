@@ -329,6 +329,37 @@ public class CodeGenTest {
     }
 
     @Test
+    public void rdpJavaPackratMemoization() throws Exception {
+        var dir = dir("rdp-java-memo");
+        var grammar = new File(dir, "memo.g");
+        Files.writeString(grammar.toPath(),
+                "token{ a: \"a\"; b: \"b\"; c: \"c\"; }\n" +
+                "E: A b | A c;\n" +
+                "Z: A A;\n" +
+                "A: a;\n");
+        var tree = Tree.makeTree(grammar);
+        tree.options.outDir = dir.getAbsolutePath();
+        RdpParserGen.gen(tree, Lang.JAVA);
+        var parser = read(dir, "Parser.java");
+        Assert.assertTrue("expected memo table", parser.contains("class Memo"));
+        Assert.assertTrue("expected memo lookup", parser.contains("memo.get(memoKey)"));
+        Files.writeString(new File(dir, "RdpCheck.java").toPath(),
+                "public class RdpCheck {\n" +
+                "  static String parse(String rule, String in) throws Exception {\n" +
+                "    Parser p = new Parser(new Lexer(new java.io.StringReader(in)));\n" +
+                "    return Parser.class.getDeclaredMethod(rule).invoke(p).toString();\n" +
+                "  }\n" +
+                "  public static void main(String[] args) throws Exception {\n" +
+                "    if (!parse(\"E\", \"ac\").equals(\"E#2{A{'a'}, 'c'}\")) throw new AssertionError(parse(\"E\", \"ac\"));\n" +
+                "    if (!parse(\"E\", \"ab\").equals(\"E#1{A{'a'}, 'b'}\")) throw new AssertionError(parse(\"E\", \"ab\"));\n" +
+                "    if (!parse(\"Z\", \"aa\").equals(\"Z{A{'a'}, A{'a'}}\")) throw new AssertionError(parse(\"Z\", \"aa\"));\n" +
+                "  }\n" +
+                "}\n");
+        compileJava(dir);
+        runJava(dir, "RdpCheck");
+    }
+
+    @Test
     public void rdpJavaLeftRecursion() throws Exception {
         var dir = dir("rdp-java-left");
         var tree = Tree.makeTree(new File("src/test/resources/lldfa/left.g"));
@@ -445,6 +476,7 @@ public class CodeGenTest {
         Assert.assertTrue(parser.contains("ts.mark()"));
         Assert.assertTrue(parser.contains("ts.reset("));
         Assert.assertTrue(parser.contains("expect(Tokens::"));
+        Assert.assertTrue("expected memo table", parser.contains("memo.find(memoKey)"));
         compileCpp(dir);
 
         var nsDir = dir("rdp-cpp-ns");

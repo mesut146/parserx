@@ -4,8 +4,8 @@ import mesut.parserx.gen.*;
 import mesut.parserx.gen.lexer.LexerGenerator;
 import mesut.parserx.gen.lldfa.ParserGen;
 import mesut.parserx.gen.lldfa.RecursionHandler;
-import mesut.parserx.nodes.RuleDecl;
-import mesut.parserx.nodes.Tree;
+import mesut.parserx.nodes.*;
+import java.util.Set;
 import mesut.parserx.utils.Utils;
 
 import java.io.File;
@@ -17,6 +17,31 @@ public class RdpCodeGenJava {
     Options options;
     CodeWriter w = new CodeWriter(true);
     IdMap idMap;
+    boolean hasMemo;
+
+    //rules with parameters, recursion-control or side-effecting nodes cannot be memoized safely
+    boolean canMemo(RuleDecl decl) {
+        if (!decl.parameterList.isEmpty() || decl.recInfo != null) return false;
+        return !hasSpecial(decl.rhs);
+    }
+
+    static boolean hasSpecial(Node node) {
+        var found = new boolean[]{false};
+        node.accept(new BaseVisitor<Void, Void>() {
+            @Override
+            public Void visitName(Name name, Void arg) {
+                if (name.action != null || !name.args2.isEmpty()) found[0] = true;
+                return null;
+            }
+
+            @Override
+            public Void visitFactored(Factored factored, Void arg) {
+                found[0] = true;
+                return null;
+            }
+        }, null);
+        return found[0];
+    }
 
     public RdpCodeGenJava(Tree tree) {
         this.tree = tree;
@@ -29,9 +54,14 @@ public class RdpCodeGenJava {
         ParserGen.writeTS(options);
         idMap = LexerGenerator.gen(tree, Lang.JAVA).idMap;
 
-        header();
+        hasMemo = false;
         for (var decl : tree.rules) {
-            ruleMethod(decl);
+            if (canMemo(decl)) hasMemo = true;
+        }
+        header();
+        int ruleId = 0;
+        for (var decl : tree.rules) {
+            ruleMethod(decl, ruleId++);
         }
         w.append("}");
         Utils.write(w.get(), new File(options.outDir, options.parserClass + ".java"));
@@ -80,17 +110,48 @@ public class RdpCodeGenJava {
         w.append("return ts.consume(type, name);");
         w.append("}");
         w.append("");
+        if (hasMemo) {
+            w.append("static class Memo {");
+            w.append("%s ok; int end; Object node; String message;", "boolean");
+            w.append("Memo(boolean ok, int end, Object node, String message) { this.ok = ok; this.end = end; this.node = node; this.message = message; }");
+            w.append("}");
+            w.append("java.util.HashMap<Long, Memo> memo = new java.util.HashMap<>();");
+            w.append("");
+        }
     }
 
-    void ruleMethod(RuleDecl decl) {
+    void ruleMethod(RuleDecl decl, int ruleId) {
+        var memo = canMemo(decl);
         w.append("public %s %s throws IOException {", decl.retType, ParserGen.ruleHeader(decl));
+        if (memo) {
+            w.append("int memoPos = ts.position();");
+            w.append("long memoKey = %dL * 4294967296L + (memoPos & 0xffffffffL);", ruleId);
+            w.append("Memo memoEntry = memo.get(memoKey);");
+            w.append("if (memoEntry != null) {");
+            w.append("if (memoEntry.ok) {");
+            w.append("ts.reset(memoEntry.end);");
+            w.append("return (%s) memoEntry.node;", decl.retType);
+            w.append("}");
+            w.append("throw new ParseFailure(memoEntry.message);");
+            w.append("}");
+        }
         if (decl.recInfo != null && (decl.recInfo.isState || decl.recInfo.isRec)) {
             w.append("%s res = null;", decl.retType);
         } else {
             w.append("%s res = new %s();", decl.retType, decl.retType);
         }
+        if (memo) {
+            w.append("try {");
+        }
         var writer = new RdpWriterJava(w, tree);
         writer.writeRuleBody(decl);
+        if (memo) {
+            w.append("memo.put(memoKey, new Memo(true, ts.mark(), res, null));");
+            w.append("} catch (ParseFailure memoEx) {");
+            w.append("memo.put(memoKey, new Memo(false, 0, null, memoEx.getMessage()));");
+            w.append("throw memoEx;");
+            w.append("}");
+        }
         w.append("return res;");
         w.append("}");
         w.append("");

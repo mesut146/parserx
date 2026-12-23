@@ -5,8 +5,7 @@ import mesut.parserx.gen.IdMap;
 import mesut.parserx.gen.lexer.LexerGenerator;
 import mesut.parserx.gen.lldfa.ParserGen;
 import mesut.parserx.gen.lldfa.RecursionHandler;
-import mesut.parserx.nodes.RuleDecl;
-import mesut.parserx.nodes.Tree;
+import mesut.parserx.nodes.*;
 import mesut.parserx.utils.Utils;
 
 import java.io.File;
@@ -21,6 +20,12 @@ public class RdpCodeGenCpp {
     CodeWriter cpp = new CodeWriter(true);
     IdMap idMap;
     String parserClass;
+    boolean hasMemo;
+
+    boolean canMemo(RuleDecl decl) {
+        if (!decl.parameterList.isEmpty() || decl.recInfo != null) return false;
+        return !RdpCodeGenJava.hasSpecial(decl.rhs);
+    }
 
     public RdpCodeGenCpp(Tree tree) {
         this.tree = tree;
@@ -31,6 +36,10 @@ public class RdpCodeGenCpp {
     public void gen() throws IOException {
         new RecursionHandler(tree).handleAll();
         idMap = LexerGenerator.gen(tree, Lang.CPP).idMap;
+        hasMemo = false;
+        for (var decl : tree.rules) {
+            if (canMemo(decl)) hasMemo = true;
+        }
         writeTokens();
         writeTokenStream();
         header();
@@ -72,6 +81,7 @@ public class RdpCodeGenCpp {
         h.append("#include <vector>");
         h.append("#include <string>");
         h.append("#include <stdexcept>");
+        h.append("#include <unordered_map>");
         h.append("#include \"%s.h\"", options.lexerClass);
         h.append("#include \"%s.h\"", TOKEN_STREAM);
         h.append("#include \"Tokens.h\"");
@@ -86,6 +96,10 @@ public class RdpCodeGenCpp {
         h.append("%s ts;", TOKEN_STREAM);
         h.append("int farthestPos = -1;");
         h.append("std::string farthestMsg;");
+        if (hasMemo) {
+            h.append("struct MemoEntry { bool ok; int end; void* node; std::string message; };");
+            h.append("std::unordered_map<long long, MemoEntry> memo;");
+        }
         h.append("");
         h.append("ParseFailure fail(const std::string& message);");
         h.append("ParseFailure reportFailure(const std::string& fallback);");
@@ -133,18 +147,44 @@ public class RdpCodeGenCpp {
         cpp.append("return ts.consume(type, name);");
         cpp.append("}");
         cpp.append("");
+        int ruleId = 0;
         for (var decl : tree.rules) {
+            var memo = canMemo(decl);
             cpp.append("%s* %s::%s {", decl.retType.cpp(), parserClass, ruleHeader(decl));
+            if (memo) {
+                cpp.append("int memoPos = ts.position();");
+                cpp.append("long long memoKey = %dLL * 4294967296LL + (unsigned int) memoPos;", ruleId);
+                cpp.append("auto memoIt = memo.find(memoKey);");
+                cpp.append("if (memoIt != memo.end()) {");
+                cpp.append("auto& m = memoIt->second;");
+                cpp.append("if (m.ok) {");
+                cpp.append("ts.reset(m.end);");
+                cpp.append("return static_cast<%s*>(m.node);", decl.retType.cpp());
+                cpp.append("}");
+                cpp.append("throw ParseFailure(m.message);");
+                cpp.append("}");
+            }
             if (decl.recInfo != null && (decl.recInfo.isState || decl.recInfo.isRec)) {
                 cpp.append("%s* res = nullptr;", decl.retType.cpp());
             } else {
                 cpp.append("%s* res = new %s();", decl.retType.cpp(), decl.retType.cpp());
             }
+            if (memo) {
+                cpp.append("try {");
+            }
             var writer = new RdpWriterCpp(cpp, tree);
             writer.writeRuleBody(decl);
+            if (memo) {
+                cpp.append("memo[memoKey] = MemoEntry{true, ts.mark(), (void*) res, \"\"};");
+                cpp.append("} catch (ParseFailure& memoEx) {");
+                cpp.append("memo[memoKey] = MemoEntry{false, 0, nullptr, memoEx.what()};");
+                cpp.append("throw;");
+                cpp.append("}");
+            }
             cpp.append("return res;");
             cpp.append("}");
             cpp.append("");
+            ruleId++;
         }
         options.closeNamespace(cpp);
     }
