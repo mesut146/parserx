@@ -295,22 +295,31 @@ public class CodeGenTest {
         tree.options.outDir = dir.getAbsolutePath();
         RdpParserGen.gen(tree, Lang.JAVA);
         Files.writeString(new File(dir, "RdpJavaSample.java").toPath(),
+                "import java.nio.file.*;\n" +
                 "public class RdpJavaSample {\n" +
-                "  public static void main(String[] args) throws Exception {\n" +
-                "    Parser p = new Parser(new Lexer(new java.io.File(args[0])));\n" +
+                "  static String parse(String file) throws Exception {\n" +
+                "    Parser p = new Parser(new Lexer(new java.io.File(file)));\n" +
                 "    Ast.compilationUnit unit = p.compilationUnit();\n" +
-                "    if (p.ts.la.type != Tokens.EOF) throw new AssertionError(\"trailing tokens\");\n" +
-                "    String s = unit.toString();\n" +
+                "    if (p.ts.la.type != Tokens.EOF) throw new AssertionError(file + \": trailing tokens at \" + p.ts.position());\n" +
+                "    return unit.toString();\n" +
+                "  }\n" +
+                "  public static void main(String[] args) throws Exception {\n" +
+                "    String s = parse(args[0]);\n" +
                 "    if (!s.startsWith(\"compilationUnit#1{\")) throw new AssertionError(s.substring(0, Math.min(120, s.length())));\n" +
                 "    for (String part : new String[]{\"classDeclaration\", \"methodDeclaration\", \"fieldDeclaration\",\n" +
                 "        \"methodCall\", \"'outer'\", \"'a'\", \"inner_static\", \"PRIM_expression\", \"expression20\"}) {\n" +
                 "      if (!s.contains(part)) throw new AssertionError(\"missing \" + part);\n" +
                 "    }\n" +
+                "    for (int i = 1; i < args.length; i++) parse(args[i]);\n" +
                 "  }\n" +
                 "}\n");
         compileJava(dir);
         runJava(dir, "RdpJavaSample",
-                new File("src/test/resources/java/a.java.res").getAbsolutePath());
+                new File("src/test/resources/java/a.java.res").getAbsolutePath(),
+                new File("src/main/java/mesut/parserx/gen/ast/AstGen.java").getAbsolutePath(),
+                new File("src/main/java/mesut/parserx/gen/ItemBase.java").getAbsolutePath(),
+                new File("src/main/java/mesut/parserx/dfa/parser/Lexer.java").getAbsolutePath(),
+                new File("src/test/java/GreedyTest.java").getAbsolutePath());
     }
 
     @Test
@@ -548,6 +557,89 @@ public class CodeGenTest {
                 "}\n");
         compileJava(dir);
         runJava(dir, "RdpCheck");
+    }
+
+    @Test
+    public void javaLexerBacktracksLookahead() throws Exception {
+        var dir = dir("lexer-java-backtrack");
+        var grammar = new File(dir, "ops.g");
+        Files.writeString(grammar.toPath(),
+                "token{\n" +
+                "  gt: \">\";\n" +
+                "  lt: \"<\";\n" +
+                "  ge: \">=\";\n" +
+                "  rsh: \">>=\";\n" +
+                "  lsh: \"<<=\";\n" +
+                "  ursh: \">>>=\";\n" +
+                "  ws: [ \\t\\r\\n]+ -> skip;\n" +
+                "}\n");
+        var tree = Tree.makeTree(grammar);
+        tree.options.outDir = dir.getAbsolutePath();
+        LexerGenerator.gen(tree, Lang.JAVA);
+        Files.writeString(new File(dir, "LexerCheck.java").toPath(),
+                "public class LexerCheck {\n" +
+                "  public static void main(String[] args) throws Exception {\n" +
+                "    String in = \">> << >= >>= <<= >>>= \";\n" +
+                "    String[] names = {\"gt\", \"gt\", \"lt\", \"lt\", \"ge\", \"rsh\", \"lsh\", \"ursh\"};\n" +
+                "    String[] values = {\">\", \">\", \"<\", \"<\", \">=\", \">>=\", \"<<=\", \">>>=\"};\n" +
+                "    int[] offsets = {0, 1, 3, 4, 6, 9, 13, 17};\n" +
+                "    Lexer lexer = new Lexer(new java.io.StringReader(in));\n" +
+                "    for (int i = 0; i < names.length; i++) {\n" +
+                "      Token t = lexer.next();\n" +
+                "      if (!t.name.equals(names[i]) || !t.value.equals(values[i]) || t.offset != offsets[i] || t.line != 1)\n" +
+                "        throw new AssertionError(i + \": \" + t.name + \" \" + t.value + \" offset=\" + t.offset + \" line=\" + t.line);\n" +
+                "    }\n" +
+                "    if (lexer.next().type != 0) throw new AssertionError(\"expected EOF\");\n" +
+                "    Lexer lines = new Lexer(new java.io.StringReader(\">\\n>\"));\n" +
+                "    if (lines.next().line != 1) throw new AssertionError(\"first line\");\n" +
+                "    if (lines.next().line != 2) throw new AssertionError(\"second line\");\n" +
+                "  }\n" +
+                "}\n");
+        compileJava(dir);
+        runJava(dir, "LexerCheck");
+    }
+
+    @Test
+    public void cppLexerBacktracksLookahead() throws Exception {
+        Assume.assumeTrue("g++ not available", hasGpp());
+        var dir = dir("lexer-cpp-backtrack");
+        var grammar = new File(dir, "ops.g");
+        Files.writeString(grammar.toPath(),
+                "token{\n" +
+                "  gt: \">\";\n" +
+                "  lt: \"<\";\n" +
+                "  ge: \">=\";\n" +
+                "  rsh: \">>=\";\n" +
+                "  lsh: \"<<=\";\n" +
+                "  ursh: \">>>=\";\n" +
+                "  ws: [ \\t\\r\\n]+ -> skip;\n" +
+                "}\n");
+        var tree = Tree.makeTree(grammar);
+        tree.options.outDir = dir.getAbsolutePath();
+        LexerGenerator.gen(tree, Lang.CPP);
+        runCpp(dir, "main",
+                "#include \"Lexer.h\"\n" +
+                "#include <sstream>\n" +
+                "#include <stdexcept>\n" +
+                "#include <string>\n" +
+                "static void check(Token* t, const std::string& name, const std::string& value) {\n" +
+                "  if (t->name != name || t->value != value)\n" +
+                "    throw std::runtime_error(\"expected \" + name + \" \" + value + \" got \" + t->name + \" \" + t->value);\n" +
+                "}\n" +
+                "int main() {\n" +
+                "  std::istringstream in(\">> << >= >>= <<= >>>= \");\n" +
+                "  Lexer lexer(in);\n" +
+                "  check(lexer.next(), \"gt\", \">\");\n" +
+                "  check(lexer.next(), \"gt\", \">\");\n" +
+                "  check(lexer.next(), \"lt\", \"<\");\n" +
+                "  check(lexer.next(), \"lt\", \"<\");\n" +
+                "  check(lexer.next(), \"ge\", \">=\");\n" +
+                "  check(lexer.next(), \"rsh\", \">>=\");\n" +
+                "  check(lexer.next(), \"lsh\", \"<<=\");\n" +
+                "  check(lexer.next(), \"ursh\", \">>>=\");\n" +
+                "  if (lexer.next()->type != 0) throw std::runtime_error(\"expected EOF\");\n" +
+                "  return 0;\n" +
+                "}\n");
     }
 
     @Test

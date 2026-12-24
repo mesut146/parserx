@@ -35,6 +35,9 @@ $modes$
     int curMode = DEFAULT;
     $token_class$ lastToken;
     int lastState;
+    int lastPos;
+    int lastYypos;
+    int lastLine;
 $members$
 
     public $lexer_class$(Reader reader) throws IOException{
@@ -147,6 +150,10 @@ $members$
             }
             if (curState == -1) {
                 if (lastState != -1) {
+                    //rewind lookahead consumed after the last accepting state
+                    bufPos = lastPos;
+                    yypos = lastYypos;
+                    yyline = lastLine;
                     curMode = mode_map[lastState];
                     if(getBit(more, lastState)){
                         curState = curMode;
@@ -168,7 +175,6 @@ $members$
                 }
             }
             else {
-                if (getBit(accepting, curState)) lastState = curState;
                 if(yychar == '\n'){
                     yyline++;
                     if(bufPos > 0 && yybuf[bufPos - 1] == '\r'){
@@ -180,6 +186,12 @@ $members$
                 }
                 bufPos++;
                 yypos++;
+                if (getBit(accepting, curState)) {
+                    lastState = curState;
+                    lastPos = bufPos;
+                    lastYypos = yypos;
+                    lastLine = yyline;
+                }
             }
         }
     }

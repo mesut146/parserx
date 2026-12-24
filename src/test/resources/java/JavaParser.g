@@ -24,6 +24,7 @@ typeDeclaration
 
 modifier
     : classOrInterfaceModifier
+    | annotation
     | NATIVE
     | SYNCHRONIZED
     | TRANSIENT
@@ -573,8 +574,8 @@ expression15: prefix=(TILDE | BANG) expression15 | expression16;
 expression16: prefix=(ADD | SUB | INC | DEC) expression16 | expression17;
 expression17: expression18 tmp=( postfix=(INC | DEC))*;
 expression18: LPAREN annotation* typeType (BITAND typeType)* RPAREN expression18 | expression19;
-expression19: expression20 tmp=( LBRACK expression RBRACK)*;
-expression20: PRIM_expression tmp=( DOT (identifier | methodCall | THIS | NEW nonWildcardTypeArguments? innerCreator | SUPER superSuffix | explicitGenericInvocation))*;
+expression19: expression20 tmp=( LBRACK expression RBRACK | DOT (identifier | methodCall | THIS | NEW nonWildcardTypeArguments? innerCreator | SUPER superSuffix | explicitGenericInvocation))*;
+expression20: PRIM_expression;
 PRIM_expression: classType COLONCOLON typeArguments? NEW | typeType COLONCOLON (typeArguments? identifier | NEW) | switchExpression | lambdaExpression | NEW creator | methodCall | primary;
 
 

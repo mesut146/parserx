@@ -46,6 +46,9 @@ private:
     char* yybuf;
     int curMode = DEFAULT;
     int lastState = -1;
+    int lastPos = 0;
+    int lastYypos = 0;
+    int lastLine = 1;
 
 public:
 
