@@ -23,12 +23,14 @@ public abstract class RdpWriterBase extends BaseVisitor<Void, Void> {
     int nodeCounter = 0;
     int tempCounter = 0;
     Boolean hasActions;
-    Map<Name, java.util.Set<Name>> follow;
+    RdpFollowSet followSet;
+    RdpFollowTable followTable;
 
-    protected RdpWriterBase(CodeWriter w, Tree tree, Map<Name, java.util.Set<Name>> follow) {
+    protected RdpWriterBase(CodeWriter w, Tree tree, RdpFollowSet followSet, RdpFollowTable followTable) {
         this.w = w;
         this.tree = tree;
-        this.follow = follow;
+        this.followSet = followSet;
+        this.followTable = followTable;
     }
 
     //syntax hooks
@@ -60,7 +62,11 @@ public abstract class RdpWriterBase extends BaseVisitor<Void, Void> {
 
     protected abstract String tokenCall(Name name);
 
-    protected abstract String ruleCall(Name name);
+    protected abstract String ruleCall(Name name, String followArg);
+
+    protected abstract String followExpr(RdpFollowTable.Entry entry, boolean inherit);
+
+    protected abstract String followHasExpr();
 
     protected abstract String typeName(AstType type);
 
@@ -92,6 +98,31 @@ public abstract class RdpWriterBase extends BaseVisitor<Void, Void> {
 
     boolean isRecControl() {
         return curRule.recInfo != null && (curRule.recInfo.isState || curRule.recInfo.isRec);
+    }
+
+    String callRule(String name, String args, String followArg) {
+        var sb = new StringBuilder(name).append("(");
+        if (args != null && !args.isEmpty()) {
+            sb.append(args).append(", ");
+        }
+        sb.append(followArg).append(")");
+        return sb.toString();
+    }
+
+    String followArg(Node node) {
+        var ctx = followSet.context(node);
+        if (ctx == null) return "followCtx";
+        return followExpr(followTable.get(ctx.direct), ctx.inherit);
+    }
+
+    String followCondition(Node node) {
+        var ctx = followSet.context(node);
+        if (ctx == null) return followHasExpr();
+        String direct = ctx.direct.isEmpty() ? null : tokenMatch(ctx.direct);
+        String inherited = ctx.inherit ? followHasExpr() : null;
+        if (direct == null) return inherited;
+        if (inherited == null) return direct;
+        return "(" + direct + ") || (" + inherited + ")";
     }
 
     public void writeRuleBody(RuleDecl decl) {
@@ -269,8 +300,7 @@ public abstract class RdpWriterBase extends BaseVisitor<Void, Void> {
         w.append("int %s = -1;", anyIdx);
         w.append("int %s = -1;", anyEnd);
         w.append("%s %s = %s;", objectType(), anyNode, objectNull());
-        var followSet = follow.get(curRule.ref);
-        var followCond = followSet == null || followSet.isEmpty() ? null : tokenMatch(followSet);
+        var followCond = followCondition(or);
         int fallbackIndex = -1;
         for (int i = 0; i < or.size(); i++) {
             var ch = or.get(i);
@@ -451,7 +481,7 @@ public abstract class RdpWriterBase extends BaseVisitor<Void, Void> {
             return;
         }
         var lhs = member(outer, name.astInfo.varName);
-        var rhs = name.isToken ? tokenCall(name) : ruleCall(name);
+        var rhs = name.isToken ? tokenCall(name) : ruleCall(name, followArg(name));
         writeValue(lhs, rhs, name.isToken, astTypeFor(name), name.astInfo.isInLoop, outer);
         if (name.action != null) {
             w.append(trimAction(name.action));
@@ -476,22 +506,23 @@ public abstract class RdpWriterBase extends BaseVisitor<Void, Void> {
     }
 
     void recConsumer(Name name) {
+        var followArg = followArg(name);
         if (index == 0) {
             var arg = "";
             if (!name.args2.isEmpty()) {
                 arg = name.args2.get(0).name;
             }
             if (name.astInfo.isPrimary) {
-                w.append("res = %s(%s);", name.name, arg);
+                w.append("res = %s;", callRule(name.name, arg, followArg));
             } else {
                 var type = tree.getRule(name).retType;
-                w.append("%s tmp = %s(%s);", typeRef(type), name.name, arg);
+                w.append("%s tmp = %s;", typeRef(type), callRule(name.name, arg, followArg));
             }
         } else {
             if (prev != null && prev.astInfo.isPrimary) {
-                w.append("res = %s(res);", name.name);
+                w.append("res = %s;", callRule(name.name, "res", followArg));
             } else {
-                w.append("res = %s(tmp);", name.name);
+                w.append("res = %s;", callRule(name.name, "tmp", followArg));
             }
         }
     }

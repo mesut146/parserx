@@ -4,25 +4,51 @@ import mesut.parserx.gen.FirstSet;
 import mesut.parserx.gen.ParserUtils;
 import mesut.parserx.nodes.*;
 
+import java.util.Collection;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 
-//computes FOLLOW token sets for rules so rdp choice prediction can prefer
-//alternatives whose next token is valid in the caller context.
+//computes FOLLOW token sets for rules and context-sensitive follow information
+//for each node so rdp choice prediction can use the actual caller continuation.
 public class RdpFollowSet {
+    public static class Ctx {
+        public final Set<Name> direct;
+        public final boolean inherit;
+
+        Ctx(Set<Name> direct, boolean inherit) {
+            this.direct = Collections.unmodifiableSet(new LinkedHashSet<>(direct));
+            this.inherit = inherit;
+        }
+    }
+
     Tree tree;
     Map<Name, Set<Name>> follow = new LinkedHashMap<>();
+    Map<Node, Ctx> contexts = new IdentityHashMap<>();
 
     RdpFollowSet(Tree tree) {
         this.tree = tree;
     }
 
-    public static Map<Name, Set<Name>> compute(Tree tree) {
+    public static RdpFollowSet compute(Tree tree) {
         var res = new RdpFollowSet(tree);
         res.run();
-        return res.follow;
+        return res;
+    }
+
+    public Set<Name> ruleFollow(Name rule) {
+        return follow.getOrDefault(rule, Collections.emptySet());
+    }
+
+    public Ctx context(Node node) {
+        return contexts.get(node);
+    }
+
+    public Collection<Ctx> contexts() {
+        return contexts.values();
     }
 
     void run() {
@@ -40,6 +66,64 @@ public class RdpFollowSet {
                 changed |= visit(decl.rhs, follow.get(decl.ref));
             }
         } while (changed);
+
+        for (var decl : tree.rules) {
+            collect(decl.rhs, Collections.emptySet(), true);
+        }
+    }
+
+    void record(Node node, Set<Name> direct, boolean inherit) {
+        if (node == null) return;
+        var prev = contexts.get(node);
+        if (prev == null) {
+            contexts.put(node, new Ctx(direct, inherit));
+        } else if (prev.inherit != inherit || !prev.direct.equals(direct)) {
+            var merged = new LinkedHashSet<Name>(prev.direct);
+            merged.addAll(direct);
+            contexts.put(node, new Ctx(merged, prev.inherit || inherit));
+        }
+    }
+
+    void collect(Node node, Set<Name> direct, boolean inherit) {
+        if (node == null) return;
+        record(node, direct, inherit);
+        if (node.isName() || node.isEpsilon() || node instanceof Factored) return;
+        if (node.isSequence()) {
+            Set<Name> suffixFirst = new LinkedHashSet<>();
+            boolean suffixNullable = true;
+            var seq = node.asSequence();
+            for (int i = seq.size() - 1; i >= 0; i--) {
+                var ch = seq.get(i);
+                var childDirect = new LinkedHashSet<Name>(suffixFirst);
+                if (suffixNullable) childDirect.addAll(direct);
+                collect(ch, childDirect, suffixNullable && inherit);
+                var firstCh = FirstSet.tokens(ch, tree);
+                boolean nullable = FirstSet.canBeEmpty(ch, tree);
+                var nextFirst = new LinkedHashSet<Name>(firstCh);
+                if (nullable) nextFirst.addAll(suffixFirst);
+                suffixFirst = nextFirst;
+                suffixNullable = nullable && suffixNullable;
+            }
+            return;
+        }
+        if (node.isOr()) {
+            for (var ch : node.asOr()) {
+                collect(ch, direct, inherit);
+            }
+            return;
+        }
+        if (node.isGroup()) {
+            collect(node.asGroup().node, direct, inherit);
+            return;
+        }
+        if (node.isRegex()) {
+            var regex = node.asRegex();
+            var childDirect = new LinkedHashSet<Name>(direct);
+            if (!regex.isOptional()) {
+                childDirect.addAll(FirstSet.tokens(regex.node, tree));
+            }
+            collect(regex.node, childDirect, inherit);
+        }
     }
 
     boolean visit(Node node, Set<Name> after) {

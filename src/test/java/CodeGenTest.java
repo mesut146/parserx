@@ -643,6 +643,188 @@ public class CodeGenTest {
     }
 
     @Test
+    public void rdpJavaPredictionEdgeCases() throws Exception {
+        var dir = dir("rdp-java-predict-edge");
+        var grammar = new File(dir, "edge.g");
+        Files.writeString(grammar.toPath(),
+                "token{ a: \"a\"; b: \"b\"; c: \"c\"; d: \"d\"; }\n" +
+                "E: A d;\n" +
+                "A: B | B a;\n" +
+                "B: a | a b;\n" +
+                "N: P c;\n" +
+                "P: a? | a b;\n" +
+                "L: Q* c;\n" +
+                "Q: a | a b;\n" +
+                "H: (a | %epsilon) b;\n" +
+                "O: R? b c;\n" +
+                "R: a;\n");
+        var tree = Tree.makeTree(grammar);
+        tree.options.outDir = dir.getAbsolutePath();
+        RdpParserGen.gen(tree, Lang.JAVA);
+        Files.writeString(new File(dir, "RdpCheck.java").toPath(),
+                "public class RdpCheck {\n" +
+                "  static String parse(String rule, String in) throws Exception {\n" +
+                "    Parser p = new Parser(new Lexer(new java.io.StringReader(in)));\n" +
+                "    Object r = Parser.class.getDeclaredMethod(rule, Parser.RdpFollow.class).invoke(p, Parser.rdpFollowEmpty);\n" +
+                "    if (p.ts.la.type != Tokens.EOF) throw new AssertionError(\"trailing tokens for \" + rule + \" \" + in);\n" +
+                "    return r.toString();\n" +
+                "  }\n" +
+                "  static void eq(String expected, String actual) {\n" +
+                "    if (!expected.equals(actual)) throw new AssertionError(\"expected \" + expected + \" got \" + actual);\n" +
+                "  }\n" +
+                "  public static void main(String[] args) throws Exception {\n" +
+                "    eq(\"E{A#1{B#1{'a'}}, 'd'}\", parse(\"E\", \"ad\"));\n" +
+                "    eq(\"E{A#1{B#2{'a', 'b'}}, 'd'}\", parse(\"E\", \"abd\"));\n" +
+                "    eq(\"E{A#2{B#2{'a', 'b'}, 'a'}, 'd'}\", parse(\"E\", \"abad\"));\n" +
+                "    eq(\"N{P#1{}, 'c'}\", parse(\"N\", \"c\"));\n" +
+                "    eq(\"N{P#1{'a'}, 'c'}\", parse(\"N\", \"ac\"));\n" +
+                "    eq(\"N{P#2{'a', 'b'}, 'c'}\", parse(\"N\", \"abc\"));\n" +
+                "    eq(\"L{'c'}\", parse(\"L\", \"c\"));\n" +
+                "    eq(\"L{[Q#1{'a'}], 'c'}\", parse(\"L\", \"ac\"));\n" +
+                "    eq(\"L{[Q#2{'a', 'b'}], 'c'}\", parse(\"L\", \"abc\"));\n" +
+                "    eq(\"L{[Q#1{'a'}, Q#2{'a', 'b'}], 'c'}\", parse(\"L\", \"aabc\"));\n" +
+                "    eq(\"L{[Q#2{'a', 'b'}, Q#1{'a'}], 'c'}\", parse(\"L\", \"abac\"));\n" +
+                "    eq(\"H{Hg1#2{}, 'b'}\", parse(\"H\", \"b\"));\n" +
+                "    eq(\"H{Hg1#1{'a'}, 'b'}\", parse(\"H\", \"ab\"));\n" +
+                "    eq(\"O{'b', 'c'}\", parse(\"O\", \"bc\"));\n" +
+                "    eq(\"O{R{'a'}, 'b', 'c'}\", parse(\"O\", \"abc\"));\n" +
+                "  }\n" +
+                "}\n");
+        compileJava(dir);
+        runJava(dir, "RdpCheck");
+    }
+
+    @Test
+    public void rdpJavaFollowContextAtCallSites() throws Exception {
+        var dir = dir("rdp-java-follow-ctx");
+        var grammar = new File(dir, "ctx.g");
+        Files.writeString(grammar.toPath(),
+                "token{ a: \"a\"; b: \"b\"; c: \"c\"; }\n" +
+                "T: E c;\n" +
+                "E: P b;\n" +
+                "F: P c;\n" +
+                "P: a | a b;\n");
+        var tree = Tree.makeTree(grammar);
+        tree.options.outDir = dir.getAbsolutePath();
+        RdpParserGen.gen(tree, Lang.JAVA);
+        Files.writeString(new File(dir, "RdpCheck.java").toPath(),
+                "public class RdpCheck {\n" +
+                "  static String parse(String rule, String in) throws Exception {\n" +
+                "    Parser p = new Parser(new Lexer(new java.io.StringReader(in)));\n" +
+                "    return Parser.class.getDeclaredMethod(rule).invoke(p).toString();\n" +
+                "  }\n" +
+                "  static void eq(String expected, String actual) {\n" +
+                "    if (!expected.equals(actual)) throw new AssertionError(\"expected \" + expected + \" got \" + actual);\n" +
+                "  }\n" +
+                "  public static void main(String[] args) throws Exception {\n" +
+                "    eq(\"T{E{P#1{'a'}, 'b'}, 'c'}\", parse(\"T\", \"abc\"));\n" +
+                "    eq(\"E{P#1{'a'}, 'b'}\", parse(\"E\", \"ab\"));\n" +
+                "    eq(\"F{P#2{'a', 'b'}, 'c'}\", parse(\"F\", \"abc\"));\n" +
+                "  }\n" +
+                "}\n");
+        compileJava(dir);
+        runJava(dir, "RdpCheck");
+    }
+
+    @Test
+    public void rdpJavaLeftRecursionPredictionAndMemo() throws Exception {
+        var dir = dir("rdp-java-left-pred-memo");
+        var grammar = new File(dir, "mix.g");
+        Files.writeString(grammar.toPath(),
+                "token{ a: \"a\"; b: \"b\"; c: \"c\"; }\n" +
+                "A: A a | A b | c;\n" +
+                "P: a | a b;\n" +
+                "Z: P A;\n");
+        var tree = Tree.makeTree(grammar);
+        tree.options.outDir = dir.getAbsolutePath();
+        RdpParserGen.gen(tree, Lang.JAVA);
+        var parser = read(dir, "Parser.java");
+        Assert.assertTrue("expected prediction in helper rule", parser.contains("predBest"));
+        Assert.assertTrue("expected packrat memo table", parser.contains("class Memo"));
+        Files.writeString(new File(dir, "RdpCheck.java").toPath(),
+                "public class RdpCheck {\n" +
+                "  static String parse(String rule, String in) throws Exception {\n" +
+                "    Parser p = new Parser(new Lexer(new java.io.StringReader(in)));\n" +
+                "    return Parser.class.getDeclaredMethod(rule).invoke(p).toString();\n" +
+                "  }\n" +
+                "  static void eq(String expected, String actual) {\n" +
+                "    if (!expected.equals(actual)) throw new AssertionError(\"expected \" + expected + \" got \" + actual);\n" +
+                "  }\n" +
+                "  public static void main(String[] args) throws Exception {\n" +
+                "    eq(\"Z{P#2{'a', 'b'}, A#1{A#3{'c'}, 'a'}}\", parse(\"Z\", \"abca\"));\n" +
+                "    eq(\"Z{P#2{'a', 'b'}, A#2{A#1{A#3{'c'}, 'a'}, 'b'}}\", parse(\"Z\", \"abcab\"));\n" +
+                "  }\n" +
+                "}\n");
+        compileJava(dir);
+        runJava(dir, "RdpCheck");
+    }
+
+    @Test
+    public void rdpJavaMemoizedFailureDiagnostics() throws Exception {
+        var dir = dir("rdp-java-memo-fail");
+        var grammar = new File(dir, "memofail.g");
+        Files.writeString(grammar.toPath(),
+                "token{ a: \"a\"; b: \"b\"; c: \"c\"; d: \"d\"; x: \"x\"; }\n" +
+                "E: A b | A c;\n" +
+                "A: a d;\n");
+        var tree = Tree.makeTree(grammar);
+        tree.options.outDir = dir.getAbsolutePath();
+        RdpParserGen.gen(tree, Lang.JAVA);
+        File check = new File(dir, "RdpCheck.java");
+        Files.writeString(check.toPath(),
+                "public class RdpCheck {\n" +
+                "  static String fail(String in) throws Exception {\n" +
+                "    try {\n" +
+                "      new Parser(new Lexer(new java.io.StringReader(in))).E();\n" +
+                "      throw new AssertionError(\"expected failure for \" + in);\n" +
+                "    } catch (Parser.ParseFailure e) {\n" +
+                "      return e.getMessage();\n" +
+                "    }\n" +
+                "  }\n" +
+                "  public static void main(String[] args) throws Exception {\n" +
+                "    String m = fail(\"ax\");\n" +
+                "    if (!m.contains(\"expecting: d\") || !m.contains(\"at 1\")) throw new AssertionError(m);\n" +
+                "    m = fail(\"ab\");\n" +
+                "    if (!m.contains(\"expecting: d\") || !m.contains(\"at 1\")) throw new AssertionError(m);\n" +
+                "  }\n" +
+                "}\n");
+        compileJava(dir);
+        runJava(dir, "RdpCheck");
+        //a cached failure must update farthest diagnostics when replayed
+        Assert.assertTrue(read(dir, "Parser.java").contains("memoEntry.failMsg"));
+    }
+
+    @Test
+    public void rdpJavaActionsExcludedFromPredictionAndMemo() throws Exception {
+        var dir = dir("rdp-java-action-exclude");
+        Files.writeString(new File(dir, "ActionSink.java").toPath(),
+                "public class ActionSink { public static int count = 0; }\n");
+        var grammar = new File(dir, "action.g");
+        Files.writeString(grammar.toPath(),
+                "token{ a: \"a\"; b: \"b\"; c: \"c\"; }\n" +
+                "E: N b | N c;\n" +
+                "N: a @{ActionSink.count++;}@;\n");
+        var tree = Tree.makeTree(grammar);
+        tree.options.outDir = dir.getAbsolutePath();
+        RdpParserGen.gen(tree, Lang.JAVA);
+        var parser = read(dir, "Parser.java");
+        Assert.assertFalse("actions must disable speculative prediction", parser.contains("predBest"));
+        Assert.assertFalse("actions must disable memo table", parser.contains("class Memo"));
+        Assert.assertFalse("actions must disable memo lookup", parser.contains("memo.get"));
+        Files.writeString(new File(dir, "RdpCheck.java").toPath(),
+                "public class RdpCheck {\n" +
+                "  public static void main(String[] args) throws Exception {\n" +
+                "    Parser p = new Parser(new Lexer(new java.io.StringReader(\"ab\")));\n" +
+                "    String s = p.E().toString();\n" +
+                "    if (!s.equals(\"E#1{N{'a'}, 'b'}\")) throw new AssertionError(s);\n" +
+                "    if (ActionSink.count != 1) throw new AssertionError(\"action count=\" + ActionSink.count);\n" +
+                "  }\n" +
+                "}\n");
+        compileJava(dir);
+        runJava(dir, "RdpCheck");
+    }
+
+    @Test
     public void rdpCppCompile() throws Exception {
         Assume.assumeTrue("g++ not available", hasGpp());
         var dir = dir("rdp-cpp");
@@ -684,6 +866,67 @@ public class CodeGenTest {
         RdpParserGen.gen(generatePred, Lang.CPP);
         Assert.assertTrue(read(predDir, "Parser.cpp").contains("predBest"));
         compileCpp(predDir);
+    }
+
+    @Test
+    public void rdpCppRuntimeEdgeCases() throws Exception {
+        Assume.assumeTrue("g++ not available", hasGpp());
+        var dir = dir("rdp-cpp-runtime-edge");
+        var grammar = new File(dir, "edge.g");
+        Files.writeString(grammar.toPath(),
+                "token{ a: \"a\"; b: \"b\"; c: \"c\"; d: \"d\"; x: \"x\"; }\n" +
+                "T: E c;\n" +
+                "E: P b;\n" +
+                "F: P c;\n" +
+                "P: a | a b;\n" +
+                "Q: a? | a b;\n" +
+                "N: Q c;\n" +
+                "A: A a | A b | c;\n" +
+                "Z: P A;\n" +
+                "D: W b | W c;\n" +
+                "W: a d;\n");
+        var tree = Tree.makeTree(grammar);
+        tree.options.outDir = dir.getAbsolutePath();
+        RdpParserGen.gen(tree, Lang.CPP);
+        Assert.assertTrue("expected call-site follow", read(dir, "Parser.cpp").contains("followCtx"));
+        runCpp(dir, "main",
+                "#include \"Parser.h\"\n" +
+                "#include \"Lexer.h\"\n" +
+                "#include <sstream>\n" +
+                "#include <stdexcept>\n" +
+                "#include <string>\n" +
+                "template <class F> static std::string parse(F fn, const std::string& in) {\n" +
+                "  std::istringstream is(in);\n" +
+                "  Lexer lexer(is);\n" +
+                "  Parser parser(lexer);\n" +
+                "  return fn(parser)->toString();\n" +
+                "}\n" +
+                "static void eq(const std::string& expected, const std::string& actual) {\n" +
+                "  if (expected != actual) throw std::runtime_error(\"expected \" + expected + \" got \" + actual);\n" +
+                "}\n" +
+                "static void expectFailD(const std::string& in) {\n" +
+                "  std::istringstream is(in);\n" +
+                "  Lexer lexer(is);\n" +
+                "  Parser parser(lexer);\n" +
+                "  try {\n" +
+                "    parser.D();\n" +
+                "  } catch (ParseFailure& ex) {\n" +
+                "    std::string msg = ex.what();\n" +
+                "    if (msg.find(\"expecting: d\") == std::string::npos || msg.find(\"at 1\") == std::string::npos)\n" +
+                "      throw std::runtime_error(\"bad diagnostic: \" + msg);\n" +
+                "    return;\n" +
+                "  }\n" +
+                "  throw std::runtime_error(\"expected failure\");\n" +
+                "}\n" +
+                "int main() {\n" +
+                "  eq(\"T{E{P#1{'a'}, 'b'}, 'c'}\", parse([](Parser& p) { return p.T(); }, \"abc\"));\n" +
+                "  eq(\"F{P#2{'a', 'b'}, 'c'}\", parse([](Parser& p) { return p.F(); }, \"abc\"));\n" +
+                "  eq(\"N{Q#1{}, 'c'}\", parse([](Parser& p) { return p.N(); }, \"c\"));\n" +
+                "  eq(\"N{Q#2{'a', 'b'}, 'c'}\", parse([](Parser& p) { return p.N(); }, \"abc\"));\n" +
+                "  eq(\"Z{P#2{'a', 'b'}, A#1{A#3{'c'}, 'a'}}\", parse([](Parser& p) { return p.Z(); }, \"abca\"));\n" +
+                "  expectFailD(\"ax\");\n" +
+                "  return 0;\n" +
+                "}\n");
     }
 
     @Test

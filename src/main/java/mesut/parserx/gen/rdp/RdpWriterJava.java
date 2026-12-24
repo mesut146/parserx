@@ -8,8 +8,8 @@ import mesut.parserx.nodes.*;
 import java.util.stream.Collectors;
 
 public class RdpWriterJava extends RdpWriterBase {
-    public RdpWriterJava(CodeWriter w, Tree tree, java.util.Map<Name, java.util.Set<Name>> follow) {
-        super(w, tree, follow);
+    public RdpWriterJava(CodeWriter w, Tree tree, RdpFollowSet followSet, RdpFollowTable followTable) {
+        super(w, tree, followSet, followTable);
     }
 
     @Override
@@ -84,9 +84,21 @@ public class RdpWriterJava extends RdpWriterBase {
     }
 
     @Override
-    protected String ruleCall(Name name) {
+    protected String ruleCall(Name name, String followArg) {
         var args = name.args2.stream().map(p -> p.name).collect(Collectors.joining(", "));
-        return name.name + "(" + args + ")";
+        return callRule(name.name, args, followArg);
+    }
+
+    @Override
+    protected String followExpr(RdpFollowTable.Entry entry, boolean inherit) {
+        if (entry == null) return inherit ? "followCtx" : "rdpFollowEmpty";
+        if (!inherit) return "rdpFollowConst" + entry.id;
+        return "followUnion(rdpFollowConst" + entry.id + ", followCtx)";
+    }
+
+    @Override
+    protected String followHasExpr() {
+        return "followCtx.has(ts.la.type)";
     }
 
     @Override
