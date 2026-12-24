@@ -1,5 +1,7 @@
 include "JavaLexer.g"
 
+%start: compilationUnit;
+
 compilationUnit
     : packageDeclaration? importDeclaration* typeDeclaration*
     | moduleDeclaration
@@ -97,7 +99,7 @@ interfaceBody
 classBodyDeclaration
     : ';'
     | STATIC? block
-    | /*modifier* */ memberDeclaration
+    | modifier* memberDeclaration
     ;
 
 memberDeclaration

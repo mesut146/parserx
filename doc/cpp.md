@@ -6,7 +6,7 @@ selected with `-lang cpp`.
 ## Supported commands
 
 ```
--lexer  -lldfa  -lr1  -lalr1  -ielr
+-lexer  -lldfa  -rdp  -lr1  -lalr1  -ielr
 ```
 
 The FSM/text commands (`-dfa`, `-nfa`, `-nfa2dfa`, `-regex`, `-left`, `-epsilon`) are
@@ -20,7 +20,7 @@ language independent.
 Lexer.h  Lexer.cpp  Token.h  Token.cpp
 ```
 
-`-lldfa` (recursive descent parser):
+`-lldfa` (recursive descent parser) and `-rdp` (ordered-choice backtracking parser):
 
 ```
 Lexer.h  Lexer.cpp  Token.h  Token.cpp

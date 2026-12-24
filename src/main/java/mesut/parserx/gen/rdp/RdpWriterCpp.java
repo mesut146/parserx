@@ -7,8 +7,8 @@ import mesut.parserx.nodes.*;
 import java.util.stream.Collectors;
 
 public class RdpWriterCpp extends RdpWriterBase {
-    public RdpWriterCpp(CodeWriter w, Tree tree) {
-        super(w, tree);
+    public RdpWriterCpp(CodeWriter w, Tree tree, java.util.Map<Name, java.util.Set<Name>> follow) {
+        super(w, tree, follow);
     }
 
     @Override
@@ -101,6 +101,21 @@ public class RdpWriterCpp extends RdpWriterBase {
     @Override
     protected String nullLiteral() {
         return "nullptr";
+    }
+
+    @Override
+    protected String objectType() {
+        return "void*";
+    }
+
+    @Override
+    protected String objectNull() {
+        return "nullptr";
+    }
+
+    @Override
+    protected String castObject(String typeRef, String expr) {
+        return "static_cast<" + typeRef + ">(" + expr + ")";
     }
 
     @Override

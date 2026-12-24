@@ -21,6 +21,7 @@ public class RdpCodeGenCpp {
     IdMap idMap;
     String parserClass;
     boolean hasMemo;
+    java.util.Map<mesut.parserx.nodes.Name, java.util.Set<mesut.parserx.nodes.Name>> follow;
 
     boolean canMemo(RuleDecl decl) {
         if (!decl.parameterList.isEmpty() || decl.recInfo != null) return false;
@@ -35,6 +36,7 @@ public class RdpCodeGenCpp {
 
     public void gen() throws IOException {
         new RecursionHandler(tree).handleAll();
+        follow = RdpFollowSet.compute(tree);
         idMap = LexerGenerator.gen(tree, Lang.CPP).idMap;
         hasMemo = false;
         for (var decl : tree.rules) {
@@ -172,7 +174,7 @@ public class RdpCodeGenCpp {
             if (memo) {
                 cpp.append("try {");
             }
-            var writer = new RdpWriterCpp(cpp, tree);
+            var writer = new RdpWriterCpp(cpp, tree, follow);
             writer.writeRuleBody(decl);
             if (memo) {
                 cpp.append("memo[memoKey] = MemoEntry{true, ts.mark(), (void*) res, \"\"};");

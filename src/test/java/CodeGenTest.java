@@ -289,6 +289,41 @@ public class CodeGenTest {
     }
 
     @Test
+    public void rdpJavaChoicePrediction() throws Exception {
+        var dir = dir("rdp-java-predict");
+        var grammar = new File(dir, "predict.g");
+        Files.writeString(grammar.toPath(),
+                "token{ a: \"a\"; b: \"b\"; lp: \"(\"; rp: \")\"; semi: \";\"; }\n" +
+                "E: P semi;\n" +
+                "P: a | a lp rp;\n" +
+                "S: Q b;\n" +
+                "Q: a | a b;\n");
+        var tree = Tree.makeTree(grammar);
+        tree.options.outDir = dir.getAbsolutePath();
+        RdpParserGen.gen(tree, Lang.JAVA);
+        var parser = read(dir, "Parser.java");
+        Assert.assertTrue("expected speculative prediction", parser.contains("predBest"));
+        Assert.assertTrue("expected rollback after prediction probe", parser.contains("ts.reset(altMark"));
+        Files.writeString(new File(dir, "RdpCheck.java").toPath(),
+                "public class RdpCheck {\n" +
+                "  static String parse(String rule, String in) throws Exception {\n" +
+                "    Parser p = new Parser(new Lexer(new java.io.StringReader(in)));\n" +
+                "    return Parser.class.getDeclaredMethod(rule).invoke(p).toString();\n" +
+                "  }\n" +
+                "  static void eq(String expected, String actual) {\n" +
+                "    if (!expected.equals(actual)) throw new AssertionError(\"expected \" + expected + \" got \" + actual);\n" +
+                "  }\n" +
+                "  public static void main(String[] args) throws Exception {\n" +
+                "    eq(\"E{P#2{'a', '(', ')'}, ';'}\", parse(\"E\", \"a();\"));\n" +
+                "    eq(\"E{P#1{'a'}, ';'}\", parse(\"E\", \"a;\"));\n" +
+                "    eq(\"S{Q#1{'a'}, 'b'}\", parse(\"S\", \"ab\"));\n" +
+                "  }\n" +
+                "}\n");
+        compileJava(dir);
+        runJava(dir, "RdpCheck");
+    }
+
+    @Test
     public void rdpJavaCrossRuleGreedy() throws Exception {
         var dir = dir("rdp-java-cross");
         var tree = Tree.makeTree(new File("src/test/resources/greedy/b.g"));
@@ -353,6 +388,32 @@ public class CodeGenTest {
                 "    if (!parse(\"E\", \"ac\").equals(\"E#2{A{'a'}, 'c'}\")) throw new AssertionError(parse(\"E\", \"ac\"));\n" +
                 "    if (!parse(\"E\", \"ab\").equals(\"E#1{A{'a'}, 'b'}\")) throw new AssertionError(parse(\"E\", \"ab\"));\n" +
                 "    if (!parse(\"Z\", \"aa\").equals(\"Z{A{'a'}, A{'a'}}\")) throw new AssertionError(parse(\"Z\", \"aa\"));\n" +
+                "  }\n" +
+                "}\n");
+        compileJava(dir);
+        runJava(dir, "RdpCheck");
+    }
+
+    @Test
+    public void rdpJavaNullableAltFallback() throws Exception {
+        var dir = dir("rdp-java-nullable");
+        var grammar = new File(dir, "nullable.g");
+        Files.writeString(grammar.toPath(),
+                "token{ a: \"a\"; b: \"b\"; }\n" +
+                "E: a? | b;\n");
+        var tree = Tree.makeTree(grammar);
+        tree.options.outDir = dir.getAbsolutePath();
+        RdpParserGen.gen(tree, Lang.JAVA);
+        Files.writeString(new File(dir, "RdpCheck.java").toPath(),
+                "public class RdpCheck {\n" +
+                "  static String parse(String in) throws Exception {\n" +
+                "    Parser p = new Parser(new Lexer(new java.io.StringReader(in)));\n" +
+                "    return p.E().toString();\n" +
+                "  }\n" +
+                "  public static void main(String[] args) throws Exception {\n" +
+                "    if (!parse(\"b\").equals(\"E#2{'b'}\")) throw new AssertionError(parse(\"b\"));\n" +
+                "    if (!parse(\"a\").equals(\"E#1{'a'}\")) throw new AssertionError(parse(\"a\"));\n" +
+                "    if (!parse(\"\").equals(\"E#1{}\")) throw new AssertionError(parse(\"\"));\n" +
                 "  }\n" +
                 "}\n");
         compileJava(dir);
@@ -492,6 +553,20 @@ public class CodeGenTest {
         leftTree.options.outDir = leftDir.getAbsolutePath();
         RdpParserGen.gen(leftTree, Lang.CPP);
         compileCpp(leftDir);
+
+        var predDir = dir("rdp-cpp-predict");
+        var predGrammar = new File(predDir, "predict.g");
+        Files.writeString(predGrammar.toPath(),
+                "token{ a: \"a\"; b: \"b\"; lp: \"(\"; rp: \")\"; semi: \";\"; }\n" +
+                "E: P semi;\n" +
+                "P: a | a lp rp;\n" +
+                "S: Q b;\n" +
+                "Q: a | a b;\n");
+        var generatePred = Tree.makeTree(predGrammar);
+        generatePred.options.outDir = predDir.getAbsolutePath();
+        RdpParserGen.gen(generatePred, Lang.CPP);
+        Assert.assertTrue(read(predDir, "Parser.cpp").contains("predBest"));
+        compileCpp(predDir);
     }
 
     @Test

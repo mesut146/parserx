@@ -18,6 +18,7 @@ public class RdpCodeGenJava {
     CodeWriter w = new CodeWriter(true);
     IdMap idMap;
     boolean hasMemo;
+    java.util.Map<mesut.parserx.nodes.Name, java.util.Set<mesut.parserx.nodes.Name>> follow;
 
     //rules with parameters, recursion-control or side-effecting nodes cannot be memoized safely
     boolean canMemo(RuleDecl decl) {
@@ -50,6 +51,7 @@ public class RdpCodeGenJava {
 
     public void gen() throws IOException {
         new RecursionHandler(tree).handleAll();
+        follow = RdpFollowSet.compute(tree);
         ParserUtils.genTokenType(tree);
         ParserGen.writeTS(options);
         idMap = LexerGenerator.gen(tree, Lang.JAVA).idMap;
@@ -143,7 +145,7 @@ public class RdpCodeGenJava {
         if (memo) {
             w.append("try {");
         }
-        var writer = new RdpWriterJava(w, tree);
+        var writer = new RdpWriterJava(w, tree, follow);
         writer.writeRuleBody(decl);
         if (memo) {
             w.append("memo.put(memoKey, new Memo(true, ts.mark(), res, null));");
