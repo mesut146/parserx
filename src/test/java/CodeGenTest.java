@@ -289,6 +289,31 @@ public class CodeGenTest {
     }
 
     @Test
+    public void rdpJavaFullGrammarSample() throws Exception {
+        var dir = dir("rdp-java-grammar");
+        var tree = tree("src/test/resources/java/JavaParser.g");
+        tree.options.outDir = dir.getAbsolutePath();
+        RdpParserGen.gen(tree, Lang.JAVA);
+        Files.writeString(new File(dir, "RdpJavaSample.java").toPath(),
+                "public class RdpJavaSample {\n" +
+                "  public static void main(String[] args) throws Exception {\n" +
+                "    Parser p = new Parser(new Lexer(new java.io.File(args[0])));\n" +
+                "    Ast.compilationUnit unit = p.compilationUnit();\n" +
+                "    if (p.ts.la.type != Tokens.EOF) throw new AssertionError(\"trailing tokens\");\n" +
+                "    String s = unit.toString();\n" +
+                "    if (!s.startsWith(\"compilationUnit#1{\")) throw new AssertionError(s.substring(0, Math.min(120, s.length())));\n" +
+                "    for (String part : new String[]{\"classDeclaration\", \"methodDeclaration\", \"fieldDeclaration\",\n" +
+                "        \"methodCall\", \"'outer'\", \"'a'\", \"inner_static\", \"PRIM_expression\", \"expression20\"}) {\n" +
+                "      if (!s.contains(part)) throw new AssertionError(\"missing \" + part);\n" +
+                "    }\n" +
+                "  }\n" +
+                "}\n");
+        compileJava(dir);
+        runJava(dir, "RdpJavaSample",
+                new File("src/test/resources/java/a.java.res").getAbsolutePath());
+    }
+
+    @Test
     public void rdpJavaChoicePrediction() throws Exception {
         var dir = dir("rdp-java-predict");
         var grammar = new File(dir, "predict.g");
@@ -570,6 +595,142 @@ public class CodeGenTest {
     }
 
     @Test
+    public void rdpCppRuntimePredictionAndErrors() throws Exception {
+        Assume.assumeTrue("g++ not available", hasGpp());
+        var dir = dir("rdp-cpp-runtime-predict");
+        var grammar = new File(dir, "predict.g");
+        Files.writeString(grammar.toPath(),
+                "token{ a: \"a\"; b: \"b\"; lp: \"(\"; rp: \")\"; semi: \";\"; }\n" +
+                "E: P semi;\n" +
+                "P: a | a lp rp;\n" +
+                "S: Q b;\n" +
+                "Q: a | a b;\n");
+        var tree = Tree.makeTree(grammar);
+        tree.options.outDir = dir.getAbsolutePath();
+        RdpParserGen.gen(tree, Lang.CPP);
+        Assert.assertTrue(read(dir, "Parser.cpp").contains("predBest"));
+        runCpp(dir, "main",
+                "#include \"Parser.h\"\n" +
+                "#include \"Lexer.h\"\n" +
+                "#include <sstream>\n" +
+                "#include <stdexcept>\n" +
+                "#include <string>\n" +
+                "static void eq(const std::string& expected, const std::string& actual) {\n" +
+                "  if (expected != actual) throw std::runtime_error(\"expected \" + expected + \" got \" + actual);\n" +
+                "}\n" +
+                "static std::string parseE(const std::string& in) {\n" +
+                "  std::istringstream is(in);\n" +
+                "  Lexer lexer(is);\n" +
+                "  Parser parser(lexer);\n" +
+                "  Ast::E* e = parser.E();\n" +
+                "  if (e->parent != nullptr) throw std::runtime_error(\"root parent not null\");\n" +
+                "  if (e->P_ == nullptr || e->P_->parent != e) throw std::runtime_error(\"P parent mismatch\");\n" +
+                "  if (e->P_->which == 2) {\n" +
+                "    if (e->P_->alt2 == nullptr || e->P_->alt2->parent != e->P_) throw std::runtime_error(\"Alt2 parent mismatch\");\n" +
+                "    if (e->P_->alt2->holder != e->P_) throw std::runtime_error(\"Alt2 holder mismatch\");\n" +
+                "  }\n" +
+                "  return e->toString();\n" +
+                "}\n" +
+                "static std::string parseS(const std::string& in) {\n" +
+                "  std::istringstream is(in);\n" +
+                "  Lexer lexer(is);\n" +
+                "  Parser parser(lexer);\n" +
+                "  Ast::S* s = parser.S();\n" +
+                "  if (s->Q_ == nullptr || s->Q_->parent != s) throw std::runtime_error(\"Q parent mismatch\");\n" +
+                "  return s->toString();\n" +
+                "}\n" +
+                "static void expectFailE(const std::string& in) {\n" +
+                "  std::istringstream is(in);\n" +
+                "  Lexer lexer(is);\n" +
+                "  Parser parser(lexer);\n" +
+                "  try {\n" +
+                "    parser.E();\n" +
+                "  } catch (ParseFailure& ex) {\n" +
+                "    if (std::string(ex.what()).find(\"expecting: \") == std::string::npos)\n" +
+                "      throw std::runtime_error(std::string(\"bad diagnostic: \") + ex.what());\n" +
+                "    return;\n" +
+                "  }\n" +
+                "  throw std::runtime_error(\"expected parse failure\");\n" +
+                "}\n" +
+                "int main() {\n" +
+                "  eq(\"E{P#2{'a', '(', ')'}, ';'}\", parseE(\"a();\"));\n" +
+                "  eq(\"E{P#1{'a'}, ';'}\", parseE(\"a;\"));\n" +
+                "  eq(\"S{Q#1{'a'}, 'b'}\", parseS(\"ab\"));\n" +
+                "  expectFailE(\"a\");\n" +
+                "  return 0;\n" +
+                "}\n");
+    }
+
+    @Test
+    public void rdpCppRuntimeGreedyAndLeftRecursion() throws Exception {
+        Assume.assumeTrue("g++ not available", hasGpp());
+        var greedyDir = dir("rdp-cpp-runtime-greedy");
+        var greedyTree = tree("src/test/resources/greedy/a.g");
+        greedyTree.options.outDir = greedyDir.getAbsolutePath();
+        RdpParserGen.gen(greedyTree, Lang.CPP);
+        runCpp(greedyDir, "main",
+                "#include \"Parser.h\"\n" +
+                "#include \"Lexer.h\"\n" +
+                "#include <sstream>\n" +
+                "#include <stdexcept>\n" +
+                "#include <string>\n" +
+                "static void eq(const std::string& expected, const std::string& actual) {\n" +
+                "  if (expected != actual) throw std::runtime_error(\"expected \" + expected + \" got \" + actual);\n" +
+                "}\n" +
+                "static std::string parseE(const std::string& in) {\n" +
+                "  std::istringstream is(in);\n" +
+                "  Lexer lexer(is);\n" +
+                "  Parser parser(lexer);\n" +
+                "  return parser.E()->toString();\n" +
+                "}\n" +
+                "int main() {\n" +
+                "  eq(\"E{A{'c', 'y'}, 'a'}\", parseE(\"cya\"));\n" +
+                "  eq(\"E{A{'c', 'y', D#1{C{'a', 'e'}, 'b'}, ['d']}, 'a'}\", parseE(\"cyaebda\"));\n" +
+                "  return 0;\n" +
+                "}\n");
+
+        var leftDir = dir("rdp-cpp-runtime-left");
+        var leftTree = tree("src/test/resources/lldfa/left.g");
+        leftTree.options.outDir = leftDir.getAbsolutePath();
+        RdpParserGen.gen(leftTree, Lang.CPP);
+        runCpp(leftDir, "main",
+                "#include \"Parser.h\"\n" +
+                "#include \"Lexer.h\"\n" +
+                "#include <sstream>\n" +
+                "#include <stdexcept>\n" +
+                "#include <string>\n" +
+                "static void eq(const std::string& expected, const std::string& actual) {\n" +
+                "  if (expected != actual) throw std::runtime_error(\"expected \" + expected + \" got \" + actual);\n" +
+                "}\n" +
+                "static std::string parseA(const std::string& in) {\n" +
+                "  std::istringstream is(in);\n" +
+                "  Lexer lexer(is);\n" +
+                "  Parser parser(lexer);\n" +
+                "  return parser.A()->toString();\n" +
+                "}\n" +
+                "static std::string parseB(const std::string& in) {\n" +
+                "  std::istringstream is(in);\n" +
+                "  Lexer lexer(is);\n" +
+                "  Parser parser(lexer);\n" +
+                "  return parser.B()->toString();\n" +
+                "}\n" +
+                "static std::string parseC(const std::string& in) {\n" +
+                "  std::istringstream is(in);\n" +
+                "  Lexer lexer(is);\n" +
+                "  Parser parser(lexer);\n" +
+                "  return parser.C()->toString();\n" +
+                "}\n" +
+                "int main() {\n" +
+                "  eq(\"A#3{'c'}\", parseA(\"c\"));\n" +
+                "  eq(\"A#1{A#3{'c'}, 'a'}\", parseA(\"ca\"));\n" +
+                "  eq(\"A#2{A#1{A#3{'c'}, 'a'}, 'b'}\", parseA(\"cab\"));\n" +
+                "  eq(\"B#1{B#1{B#2{['b', 'b', 'b'], 'c'}, 'a'}, 'a'}\", parseB(\"bbbcaa\"));\n" +
+                "  eq(\"C#1{C#3{'x'}, ['a', 'a', 'a'], 'b'}\", parseC(\"xaaab\"));\n" +
+                "  return 0;\n" +
+                "}\n");
+    }
+
+    @Test
     public void lexerCompilesJava() throws Exception {
         var javaDir = dir("lexer-java-calc");
         var javaTree = tree("examples/calc.g");
@@ -617,13 +778,13 @@ public class CodeGenTest {
         }
     }
 
-    static void runJava(File dir, String mainClass) throws Exception {
+    static void runJava(File dir, String mainClass, String... args) throws Exception {
         var out = new File(dir, "out");
         try (var cl = new URLClassLoader(new URL[]{out.toURI().toURL()})) {
             var cls = cl.loadClass(mainClass);
             var method = cls.getDeclaredMethod("main", String[].class);
             try {
-                method.invoke(null, (Object) new String[0]);
+                method.invoke(null, (Object) args);
             } catch (InvocationTargetException e) {
                 var cause = e.getCause();
                 if (cause instanceof Exception) throw (Exception) cause;
@@ -639,6 +800,40 @@ public class CodeGenTest {
             return p.waitFor() == 0;
         } catch (Exception e) {
             return false;
+        }
+    }
+
+    static void runCpp(File dir, String mainName, String mainSource) throws Exception {
+        Files.writeString(new File(dir, mainName + ".cpp").toPath(), mainSource);
+        var files = dir.listFiles((d, name) -> name.endsWith(".cpp"));
+        Assert.assertNotNull(files);
+        Arrays.sort(files, Comparator.comparing(File::getName));
+        var cmd = new ArrayList<String>();
+        cmd.add("g++");
+        cmd.add("-std=c++17");
+        cmd.add("-O0");
+        cmd.add("-o");
+        cmd.add("rdp_check");
+        for (var file : files) {
+            cmd.add(file.getName());
+        }
+        var builder = new ProcessBuilder(cmd);
+        builder.directory(dir);
+        builder.redirectErrorStream(true);
+        var process = builder.start();
+        var output = new String(process.getInputStream().readAllBytes());
+        int code = process.waitFor();
+        if (code != 0) {
+            throw new AssertionError("generated cpp failed to compile (" + dir + "):\n" + output);
+        }
+        var run = new ProcessBuilder("./rdp_check");
+        run.directory(dir);
+        run.redirectErrorStream(true);
+        process = run.start();
+        output = new String(process.getInputStream().readAllBytes());
+        code = process.waitFor();
+        if (code != 0) {
+            throw new AssertionError("generated cpp failed at runtime (" + dir + "):\n" + output);
         }
     }
 
