@@ -13,6 +13,10 @@ public class RecursiveDescentWriter extends RecursiveDescentWriterBase {
         super(w, tree);
     }
 
+    public RecursiveDescentWriter(CodeWriter w, Tree tree, LlKLookahead llk) {
+        super(w, tree, llk);
+    }
+
     @Override
     protected String loopCondition(Set<Name> set) {
         return ParserUtils.loopExpr(set, "ts.la.type");
@@ -51,6 +55,16 @@ public class RecursiveDescentWriter extends RecursiveDescentWriterBase {
     @Override
     protected String ruleCall(Name name) {
         return name.name + "(" + joinArgs(name) + ")";
+    }
+
+    @Override
+    protected String tokenIdExpr(Name token) {
+        return ParserUtils.isEof(token) ? ParserUtils.tokens + ".EOF" : ParserUtils.tokens + "." + token.name;
+    }
+
+    @Override
+    protected String lookaheadTypeExpr(int offset) {
+        return offset == 0 ? "ts.la.type" : "ts.peek(" + offset + ")";
     }
 
     @Override

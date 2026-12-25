@@ -29,7 +29,9 @@ public class FactorPuller extends BaseVisitor<FactorPuller.PullInfo, Name> {
     public PullInfo visitName(Name name, Name sym) {
         var info = new PullInfo();
         if (name.isToken) {
-            info.one = new Factored(name.copy(), argName(sym));
+            var factored = new Factored(name.copy(), argName(sym));
+            factored.astInfo = name.astInfo.copy();
+            info.one = factored;
             return info;
         }
         var decl = tree.getRule(name);
@@ -79,11 +81,6 @@ public class FactorPuller extends BaseVisitor<FactorPuller.PullInfo, Name> {
 
         var tmp = decl.rhs.copy().accept(this, symArg);
 
-        //new rules get fresh ast info, it is derived later from their own context
-        AstGen.resetAst(tmp.one);
-        if (tmp.zero != null) {
-            AstGen.resetAst(tmp.zero);
-        }
         var oneDecl = new RuleDecl(oneRef.copy(), tmp.one);
         oneDecl.retType = decl.retType;
         //parser codegen reads parameterList, not ref args
@@ -192,7 +189,9 @@ public class FactorPuller extends BaseVisitor<FactorPuller.PullInfo, Name> {
             if (tmp.zero == null) {
                 tmp.zero = new Epsilon();
             } else {
-                tmp.zero = new Regex(tmp.zero, RegexType.OPTIONAL);
+                var opt = new Regex(tmp.zero, RegexType.OPTIONAL);
+                opt.astInfo = regex.astInfo.copy();
+                tmp.zero = opt;
             }
             return tmp;
         } else if (regex.isStar()) {

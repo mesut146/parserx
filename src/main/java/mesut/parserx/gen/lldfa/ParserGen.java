@@ -5,6 +5,7 @@ import mesut.parserx.gen.Lang;
 import mesut.parserx.gen.Options;
 import mesut.parserx.gen.Template;
 import mesut.parserx.gen.ast.AstGen;
+import mesut.parserx.gen.transform.GreedyNormalizer;
 import mesut.parserx.nodes.Name;
 import mesut.parserx.nodes.RuleDecl;
 import mesut.parserx.nodes.Tree;
@@ -19,9 +20,11 @@ public class ParserGen {
     public static void genLl(Tree tree, Lang target) throws IOException {
         tree.prepare();
         //LexerGenerator.gen(tree, target);
-        //todo greedy normalizer needs ast info for rules it creates after this point
         new GroupHoister(tree).normalize();
         AstGen.gen(tree, target);
+        //normalize cross-rule greedy tails after AST shape is fixed; direct loops are
+        //handled at runtime by the LL writer
+        new GreedyNormalizer(tree, false).normalize();
         if (target == Lang.JAVA) {
             new LlCodeGenJava(tree).gen();
         } else if (target == Lang.CPP) {
@@ -46,6 +49,10 @@ public class ParserGen {
     }
 
     public static void writeNonDfaRules(Tree tree, LLDfaBuilder builder, CodeWriter w) {
+        writeNonDfaRules(tree, builder, w, null);
+    }
+
+    public static void writeNonDfaRules(Tree tree, LLDfaBuilder builder, CodeWriter w, LlKLookahead llk) {
         for (var decl : tree.rules) {
             if (builder.rules.containsKey(decl.ref)) continue;
             w.append("public %s %s throws IOException{", decl.retType, ruleHeader(decl));
@@ -54,7 +61,7 @@ public class ParserGen {
             } else {
                 w.append("%s res = new %s();", decl.retType, decl.retType);
             }
-            var nw = new RecursiveDescentWriter(w, tree);
+            var nw = new RecursiveDescentWriter(w, tree, llk);
             nw.curRule = decl;
             decl.rhs.accept(nw, null);
             w.append("return res;");

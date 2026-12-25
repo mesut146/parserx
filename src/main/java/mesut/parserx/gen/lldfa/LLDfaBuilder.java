@@ -28,6 +28,8 @@ public class LLDfaBuilder {
     Set<LlItemSet> all;
     Queue<LlItemSet> queue = new LinkedList<>();
     public List<Conflict> conflicts = new ArrayList<>();
+    public LlKLookahead llk;
+    boolean prepared;
 
     public LLDfaBuilder(Tree tree) {
         this.tree = tree;
@@ -94,7 +96,9 @@ public class LLDfaBuilder {
         w.flush();
     }
 
-    void prepare() {
+    public void prepare() {
+        if (prepared) return;
+        prepared = true;
         //expand plus
         new Transformer(tree) {
             @Override
@@ -208,6 +212,12 @@ public class LLDfaBuilder {
                     var next = seq.get(i + 1);
                     var info = GreedyNormalizer.hasGreedyTail(loop.copy(), FirstSet.firstSet(next, tree), tree);
                     if (info != null) {
+                        if (llk != null) {
+                            var rest = new ArrayList<Node>(seq.list.subList(i + 1, seq.size()));
+                            if (llk.loopChoice(decl.ref, loop.asRegex().node, rest) != null) {
+                                continue;
+                            }
+                        }
                         addConflict(Conflict.greedy(decl.ref, info.sym), seen);
                     }
                 }

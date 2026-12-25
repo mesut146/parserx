@@ -18,11 +18,17 @@ public class GreedyNormalizer extends Transformer {
     FactorPuller puller;
     CountingMap2<RuleDecl, Name> factorCount = new CountingMap2<>();
     int ruleCount = 0;
+    boolean splitLoops = true;
 
     public GreedyNormalizer(Tree tree) {
+        this(tree, true);
+    }
+
+    public GreedyNormalizer(Tree tree, boolean splitLoops) {
         super(tree);
         this.tree = tree;
         this.puller = new FactorPuller(tree);
+        this.splitLoops = splitLoops;
     }
 
     public static TailInfo hasGreedyTail(Node node, final Set<Name> first, Tree tree) {
@@ -45,6 +51,183 @@ public class GreedyNormalizer extends Transformer {
                 i = -1;
             }
         }
+        flattenAll();
+        liftAlternatives();
+    }
+
+    void flattenAll() {
+        for (var decl : tree.rules) {
+            decl.rhs = flatten(decl.rhs);
+        }
+    }
+
+    Node flatten(Node node) {
+        if (node.isSequence()) {
+            var seq = node.asSequence();
+            var list = new ArrayList<Node>();
+            boolean changed = false;
+            for (var ch : seq) {
+                var f = flatten(ch);
+                if (f.isSequence()) {
+                    list.addAll(f.asSequence().list);
+                    changed = true;
+                } else {
+                    list.add(f);
+                    if (f != ch) changed = true;
+                }
+            }
+            if (!changed) return seq;
+            var out = new Sequence(list);
+            out.astInfo = seq.astInfo.copy();
+            out.label = seq.label;
+            out.action = seq.action;
+            out.assocLeft = seq.assocLeft;
+            out.assocRight = seq.assocRight;
+            return out;
+        }
+        if (node.isOr()) {
+            var or = node.asOr();
+            var list = new ArrayList<Node>();
+            boolean changed = false;
+            for (var ch : or) {
+                var f = flatten(ch);
+                list.add(f);
+                if (f != ch) changed = true;
+            }
+            if (!changed) return or;
+            var out = new Or(list);
+            out.astInfo = or.astInfo.copy();
+            out.label = or.label;
+            out.action = or.action;
+            return out;
+        }
+        if (node.isGroup()) {
+            var inner = flatten(node.asGroup().node);
+            if (inner == node.asGroup().node) return node;
+            var out = new Group(inner);
+            out.astInfo = node.astInfo.copy();
+            out.label = node.label;
+            out.action = node.action;
+            return out;
+        }
+        return node;
+    }
+
+    //the LL backend builds decisions from top-level rule alternatives. expand
+    //greedy groups produced inside sequences into top-level alternatives while
+    //preserving the original ast info on every branch.
+    public void liftAlternatives() {
+        for (var decl : tree.rules) {
+            if (!hasGreedyGroup(decl.rhs)) continue;
+            var alts = expandAlternatives(decl.rhs, decl);
+            if (alts.size() > 1) {
+                decl.rhs = new Or(alts);
+            } else {
+                decl.rhs = alts.get(0);
+            }
+        }
+    }
+
+    boolean hasGreedyGroup(Node node) {
+        if (node.isGroup()) {
+            return node.asGroup().node.isOr() || hasGreedyGroup(node.asGroup().node);
+        }
+        if (node.isSequence()) {
+            for (var ch : node.asSequence()) {
+                if (hasGreedyGroup(ch)) return true;
+            }
+        } else if (node.isOr()) {
+            for (var ch : node.asOr()) {
+                if (hasGreedyGroup(ch)) return true;
+            }
+        } else if (node.isRegex()) {
+            return hasGreedyGroup(node.asRegex().node);
+        }
+        return false;
+    }
+
+    List<Node> expandAlternatives(Node node, RuleDecl decl) {
+        var res = new ArrayList<Node>();
+        if (node.isGroup()) {
+            if (node.asGroup().node.isOr()) {
+                var or = node.asGroup().node.asOr();
+                for (var ch : or) {
+                    for (var exp : expandAlternatives(ch, decl)) {
+                        res.add(exp);
+                    }
+                }
+                return res;
+            }
+            for (var exp : expandAlternatives(node.asGroup().node, decl)) {
+                res.add(exp);
+            }
+            if (res.size() > 1) return res;
+            var g = new Group(res.get(0));
+            g.astInfo = node.astInfo.copy();
+            g.label = node.label;
+            g.action = node.action;
+            res.clear();
+            res.add(g);
+            return res;
+        }
+        if (node.isOr()) {
+            for (var ch : node.asOr()) {
+                res.addAll(expandAlternatives(ch, decl));
+            }
+            return res;
+        }
+        if (node.isSequence()) {
+            if (!hasGreedyGroup(node)) {
+                res.add(node);
+                return res;
+            }
+            List<List<Node>> combos = new ArrayList<>();
+            combos.add(new ArrayList<>());
+            for (var ch : node.asSequence()) {
+                var chAlts = expandAlternatives(ch, decl);
+                var next = new ArrayList<List<Node>>();
+                for (var combo : combos) {
+                    for (var alt : chAlts) {
+                        var row = new ArrayList<>(combo);
+                        if (alt.isSequence()) {
+                            for (var sub : alt.asSequence()) {
+                                row.add(sub.copy());
+                            }
+                        } else {
+                            row.add(alt.copy());
+                        }
+                        next.add(row);
+                    }
+                }
+                combos = next;
+            }
+            for (var combo : combos) {
+                var seq = new Sequence(combo);
+                seq.astInfo = node.astInfo.copy();
+                seq.label = node.label;
+                seq.action = node.action;
+                seq.assocLeft = node.asSequence().assocLeft;
+                seq.assocRight = node.asSequence().assocRight;
+                res.add(seq);
+            }
+            return res;
+        }
+        if (node.isRegex()) {
+            var regex = node.asRegex();
+            var inner = expandAlternatives(regex.node, decl);
+            if (inner.size() == 1 && inner.get(0) == regex.node) {
+                res.add(node);
+                return res;
+            }
+            var out = new Regex(new Group(Or.make(inner)), regex.type);
+            out.astInfo = node.astInfo.copy();
+            out.label = node.label;
+            out.action = node.action;
+            res.add(out);
+            return res;
+        }
+        res.add(node);
+        return res;
     }
 
     public String factorName(Name sym) {
@@ -67,6 +250,10 @@ public class GreedyNormalizer extends Transformer {
             }
             //a loop that can consume the next element: split with a right recursive rule
             if (a.isStar() || a.isPlus()) {
+                if (!splitLoops) {
+                    //existing LL writers handle direct greedy loops at runtime
+                    continue;
+                }
                 modified = true;
                 return splitLoop(seq, i, a, b);
             }
@@ -82,8 +269,11 @@ public class GreedyNormalizer extends Transformer {
                 }
                 FactorPuller.PullInfo info;
                 Node f = node.copy();
+                var oldInfo = f.astInfo;
                 f.astInfo = new AstInfo();
                 f.astInfo.isFactor = true;
+                f.astInfo.isLocal = true;
+                f.astInfo.nodeType = oldInfo.nodeType;
                 if (node.isPlus()) {
                     f.astInfo.varName = factorName(f.asRegex().node.asName());
                     //info = factor2.pull(cur.copy(), f.asRegex());
@@ -134,7 +324,11 @@ public class GreedyNormalizer extends Transformer {
             res.remove(i + 1);
             res.set(i, new Group(Or.make(ors)));
             if (Debug.greedy) System.out.println("res=" + res);
-            return Sequence.make(res);
+            var out = new Sequence(res);
+            out.astInfo = seq.astInfo.copy();
+            out.assocLeft = seq.assocLeft;
+            out.assocRight = seq.assocRight;
+            return out;
         }
         return seq;
     }

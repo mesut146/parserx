@@ -16,7 +16,11 @@ class $token_stream_class$ {
     int look = 0;
 
     void fetch() {
-        while ((int) tokens.size() <= look) {
+        fetch(look);
+    }
+
+    void fetch(int pos) {
+        while ((int) tokens.size() <= pos) {
             tokens.push_back(lexer.$lexer_function$());
         }
     }
@@ -74,6 +78,13 @@ public:
     //next unconsumed token position, used for diagnostics
     int position() {
         return base;
+    }
+
+    //type of token at offset from the current unconsumed token (0 is la)
+    int peek(int offset) {
+        int pos = base + offset;
+        fetch(pos);
+        return tokens[pos]->type;
     }
 };
 

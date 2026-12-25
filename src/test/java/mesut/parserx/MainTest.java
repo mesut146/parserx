@@ -28,6 +28,7 @@ public class MainTest {
                 "-parserClass", "MyParser",
                 "-astClass", "MyAst",
                 "-lang", "cpp",
+                "-llk", "3",
                 "-strict",
                 "-dot",
                 "-dump",
@@ -49,6 +50,7 @@ public class MainTest {
         Assert.assertTrue(opts.dump);
         Assert.assertTrue(opts.isTest);
         Assert.assertTrue(opts.optimize);
+        Assert.assertEquals(Integer.valueOf(3), opts.llk);
     }
 
     @Test
@@ -88,6 +90,7 @@ public class MainTest {
                 "-tokenClass", "T",
                 "-parserClass", "P",
                 "-astClass", "A",
+                "-llk", "2",
                 "-strict"
         });
         var tree = new Tree();
@@ -100,6 +103,7 @@ public class MainTest {
         Assert.assertEquals("P", tree.options.parserClass);
         Assert.assertEquals("A", tree.options.astClass);
         Assert.assertTrue(tree.options.strict);
+        Assert.assertEquals(2, tree.options.maxLookahead);
 
         var explicit = Main.parseOptions(new String[]{"-lldfa", "-in", "in.g", "-out", "explicit-out"});
         explicit.apply(tree, new File("default-out"));

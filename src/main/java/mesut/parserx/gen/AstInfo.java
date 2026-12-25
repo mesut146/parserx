@@ -11,6 +11,7 @@ public class AstInfo {
     //class generated for an alternative of an Or
     public AstType altType;
     public boolean isFactor;//no assign
+    public boolean isLocal;
     public boolean isInLoop;
     public boolean isPrimary;
     public Optional<Integer> which = Optional.empty();
@@ -22,6 +23,7 @@ public class AstInfo {
         res.nodeType = nodeType;
         res.altType = altType;
         res.isFactor = isFactor;
+        res.isLocal = isLocal;
         res.isInLoop = isInLoop;
         res.which = which;
         res.isPrimary = isPrimary;
@@ -31,7 +33,9 @@ public class AstInfo {
     @Override
     public String toString() {
         StringBuilder sb = new StringBuilder("{");
-        if (isFactor) {
+        if (isLocal) {
+            sb.append("local ").append(varName);
+        } else if (isFactor) {
             sb.append("factor ").append(varName);
         } else {
             sb.append(String.format("%s.%s", outerVar, varName));

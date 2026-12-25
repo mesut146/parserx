@@ -23,6 +23,8 @@ public class LlCodeGenCpp {
     IdMap idMap;
     LlTable table;
     String parserClass;
+    LlKLookahead llk;
+    HashMap<Name, LlKLookahead.RuleChoice> llkChoices = new HashMap<>();
 
     public LlCodeGenCpp(Tree tree) {
         this.tree = tree;
@@ -34,10 +36,17 @@ public class LlCodeGenCpp {
         new RecursionHandler(tree).handleAll();
         LlItemSet.forceClosure = false;
         builder = new LLDfaBuilder(tree);
+        builder.prepare();
+        if (options.maxLookahead > 1) {
+            llk = new LlKLookahead(tree, options.maxLookahead);
+            if (llk.usable()) builder.llk = llk;
+            else llk = null;
+        }
         builder.factor();
         indexMap = ParserGen.indexRules(builder);
         idMap = LexerGenerator.gen(tree, Lang.CPP).idMap;
         table = LlTable.build(tree, builder, idMap);
+        computeLlkChoices();
 
         writeTokens();
         writeTokenStream();
@@ -57,6 +66,17 @@ public class LlCodeGenCpp {
         options.closeNamespace(cpp);
         Utils.write(h.get(), new File(options.outDir, parserClass + ".h"));
         Utils.write(cpp.get(), new File(options.outDir, parserClass + ".cpp"));
+    }
+
+    void computeLlkChoices() {
+        llkChoices.clear();
+        if (llk == null) return;
+        for (var rule : builder.rules.keySet()) {
+            var decl = tree.getRule(rule);
+            if (decl == null || decl.recInfo != null || !decl.parameterList.isEmpty()) continue;
+            var choice = llk.ruleChoice(decl);
+            if (choice != null) llkChoices.put(decl.ref, choice);
+        }
     }
 
     void writeTokens() throws IOException {
@@ -185,11 +205,28 @@ public class LlCodeGenCpp {
             cpp.append("%s res = new %s();", retType, decl.retType.cpp());
         }
         if (hasDfa) {
-            cpp.append("switch (decide(%d)) {", indexMap.get(decl.ref));
             var rhs = decl.rhs.asOr();
+            var choice = llkChoices.get(decl.ref);
+            if (choice != null) {
+                var condWriter = new RecursiveDescentWriterCpp(cpp, tree, llk);
+                condWriter.curRule = decl;
+                cpp.append("int llkAlt = 0;");
+                boolean lastFallback = LlKLookahead.hasEofPadding(choice.alternatives.get(choice.alternatives.size() - 1));
+                for (int i = 0; i < choice.alternatives.size(); i++) {
+                    if (i == choice.alternatives.size() - 1 && lastFallback) {
+                        cpp.append("%sllkAlt = %d;", i == 0 ? "" : "else ", i + 1);
+                    } else {
+                        cpp.append("%sif (%s) llkAlt = %d;", i == 0 ? "" : "else ",
+                                condWriter.matchSequences(choice.alternatives.get(i)), i + 1);
+                    }
+                }
+                cpp.append("switch (llkAlt) {");
+            } else {
+                cpp.append("switch (decide(%d)) {", indexMap.get(decl.ref));
+            }
             for (int i = 1; i <= rhs.size(); i++) {
                 cpp.append("case %d: {", i);
-                var n = new RecursiveDescentWriterCpp(cpp, tree);
+                var n = new RecursiveDescentWriterCpp(cpp, tree, llk);
                 n.curRule = decl;
                 n.writeAlt(rhs.get(i - 1));
                 cpp.append("break;");
@@ -197,7 +234,7 @@ public class LlCodeGenCpp {
             }
             cpp.append("}");
         } else {
-            var n = new RecursiveDescentWriterCpp(cpp, tree);
+            var n = new RecursiveDescentWriterCpp(cpp, tree, llk);
             n.curRule = decl;
             decl.rhs.accept(n, null);
         }

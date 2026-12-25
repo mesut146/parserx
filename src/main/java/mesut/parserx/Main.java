@@ -29,7 +29,7 @@ public class Main {
     //options that take a value as the next argument
     static List<String> valueOptions = Arrays.asList(
             "-input", "-in", "-output", "-out", "-package", "-pkg", "-namespace",
-            "-lexerClass", "-lexerFunc", "-tokenClass", "-parserClass", "-astClass", "-lang");
+            "-lexerClass", "-lexerFunc", "-tokenClass", "-parserClass", "-astClass", "-lang", "-llk");
 
     static String usageStr = "usage:\n" +
             "java -jar <jarfile> <command>\n" +
@@ -42,7 +42,7 @@ public class Main {
             "-nfa2dfa [-optimize]              nfa to dfa\n" +
             "-regex                            nfa to regex\n" +
             "-lexer [-test] [-dump] [-out <path>] [-package <pkg>] [-lexerClass <cls>] [-lexerFunc <func>] [-tokenClass <cls>] generates just lexer\n" +
-            "-lldfa [-test] [-out <path>] [-package <pkg>] [-parserClass <cls>] [-astClass <cls>] [-strict] [..lexer options] generates LL(1) recursive descent parser\n" +
+            "-lldfa [-test] [-llk <k>] [-out <path>] [-package <pkg>] [-parserClass <cls>] [-astClass <cls>] [-strict] [..lexer options] generates LL recursive descent parser (bounded LL(k) decisions, default k=4)\n" +
             "-rdp [-test] [-out <path>] [-package <pkg>] [-parserClass <cls>] [-astClass <cls>] [..lexer options] generates ordered-choice backtracking recursive descent parser\n" +
             "-lalr1 [-out <path>] [-package <pkg>] [-parserClass <cls>] [-astClass <cls>] [..lexer options] generates lalr(1) parser\n" +
             "-ielr [-out <path>] [-package <pkg>] [-parserClass <cls>] [-astClass <cls>] [..lexer options] generates ielr(1) parser\n" +
@@ -72,6 +72,7 @@ public class Main {
         boolean dump;
         boolean optimize;
         boolean strict;
+        Integer llk;
 
         void apply(Tree tree, File defaultOutDir) {
             tree.options.outDir = output == null ? defaultOutDir.getAbsolutePath() : output.getAbsolutePath();
@@ -83,6 +84,7 @@ public class Main {
             if (parserClass != null) tree.options.parserClass = parserClass;
             if (astClass != null) tree.options.astClass = astClass;
             tree.options.strict = strict;
+            if (llk != null) tree.options.maxLookahead = llk;
         }
     }
 
@@ -123,6 +125,12 @@ public class Main {
                 opts.optimize = true;
             } else if (s.equals("-strict")) {
                 opts.strict = true;
+            } else if (s.equals("-llk")) {
+                try {
+                    opts.llk = Integer.parseInt(args[++i]);
+                } catch (NumberFormatException e) {
+                    throw new IllegalArgumentException("invalid value for option '-llk': " + args[i]);
+                }
             } else if (i == args.length - 1) {
                 //last arg might be input
                 if (opts.input == null) {

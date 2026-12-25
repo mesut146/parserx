@@ -17,7 +17,11 @@ public class TokenStream{
     }
 
     void fetch() throws IOException{
-        while(tokens.size() <= look){
+        fetch(look);
+    }
+
+    void fetch(int pos) throws IOException{
+        while(tokens.size() <= pos){
             tokens.add(lexer.$lexer_function$());
         }
     }
@@ -67,5 +71,12 @@ public class TokenStream{
     //next unconsumed token position, used for diagnostics
     public int position(){
         return base;
+    }
+
+    //type of token at offset from the current unconsumed token (0 is la)
+    public int peek(int offset) throws IOException{
+        int pos = base + offset;
+        fetch(pos);
+        return tokens.get(pos).type;
     }
 }

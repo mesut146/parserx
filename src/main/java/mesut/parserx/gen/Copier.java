@@ -15,6 +15,8 @@ public class Copier extends Transformer {
 
     Node withAst(Node res, Node info) {
         res.astInfo = info.astInfo.copy();
+        res.label = info.label;
+        res.action = info.action;
         return res;
     }
 

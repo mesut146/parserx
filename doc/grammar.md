@@ -285,7 +285,10 @@ The grammar is checked before generation, and these are reported as errors:
 
 The LL backend additionally reports ambiguities it detects while building decision
 automata, as warnings: alternatives that can all match the same token, and greedy loops
-(`a*`, `a+`) that may consume tokens meant for the next element.
+(`a*`, `a+`) that may consume tokens meant for the next element. Bounded LL(k) lookahead
+(default `k=4`, configurable with `-llk <k>`) resolves simple alternative choices and
+direct greedy loops when the needed lookahead sets are disjoint; unresolved loops keep
+runtime rollback unless `-llk 1` disables the optimization.
 
 ## Example
 

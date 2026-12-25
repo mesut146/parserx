@@ -6,7 +6,7 @@ lexer &amp; parser generator and grammar toolkit written in java
 ## Features
 - accepts regex like grammar(EBNF)
 - lexer generator
-- Recursive descent parser generator that supports left recursion
+- Recursive descent parser generator that supports left recursion and bounded LL(k) decisions
 - Ordered-choice backtracking recursive descent parser backend (`-rdp`, supports left recursion via transform, packrat memoization and lookahead/continuation choice prediction)
 - LR(1), LALR(1), IELR(1) parser generator
 - DFA minimization
@@ -73,12 +73,12 @@ commands:
 | `-nfa2dfa` | nfa to dfa (`-optimize`, `-dot`) |
 | `-regex` | nfa to regex |
 | `-lexer` | generate lexer only |
-| `-lldfa` | generate LL recursive descent parser (supports left recursion) |
+| `-lldfa` | generate LL recursive descent parser with bounded LL(k) lookahead (supports left recursion) |
 | `-rdp` | generate ordered-choice backtracking recursive descent parser with choice prediction (Java/C++) |
 | `-lr1` | generate LR(1) parser |
 | `-lalr1` | generate LALR(1) parser |
 
-common options: `-in <path>` (or input as the last argument), `-out <dir>`, `-package <pkg>`, `-namespace <ns>` (c++), `-lang [java,cpp]`, `-lexerClass`, `-lexerFunc`, `-tokenClass`, `-parserClass`, `-astClass`, `-dot`, `-dump`, `-test`, `-strict`.
+common options: `-in <path>` (or input as the last argument), `-out <dir>`, `-package <pkg>`, `-namespace <ns>` (c++), `-lang [java,cpp]`, `-lexerClass`, `-lexerFunc`, `-tokenClass`, `-parserClass`, `-astClass`, `-dot`, `-dump`, `-test`, `-strict`, `-llk <k>` (LL backend maximum lookahead, default 4).
 
 e.g.
 

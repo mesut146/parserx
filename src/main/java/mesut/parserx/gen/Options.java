@@ -19,6 +19,8 @@ public class Options {
     public boolean strict = false;
     //minimize generated lexer dfa
     public boolean minimize = true;
+    //maximum lookahead for LL(k) decisions/loops (1 disables LL(k) optimization)
+    public int maxLookahead = 4;
 
     public boolean hasNamespace() {
         return namespace != null && !namespace.isEmpty();

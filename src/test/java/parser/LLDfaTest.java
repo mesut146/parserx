@@ -292,18 +292,25 @@ public class LLDfaTest {
 
 
     @Test
-    @Ignore
     public void greedy() throws Exception {
-        //greedy-opt2 needs cross-rule greedy normalization (see tmp/greedy.md)
-//        DescTester.check2(Builder.tree("lldfa/greedy-opt.g").rule("E")
-//                .input("ax", "")
-//                .input("aax", ""));
-        Builder.tree("lldfa/greedy-opt2.g").rule("E")
-                        .dump()
-                .input("cya", "")
-        .input("cyaebda", "")
+        //direct optional/loop tails are handled by the runtime LL writer
+        Builder.tree("lldfa/greedy-opt.g").rule("E")
+                .input("ax", "E{'a', 'x'}")
+                .input("aax", "E{'a', 'a', 'x'}")
                 .check();
-
+        //cross-rule greedy normalization preserves the original AST shape
+        Builder.tree("lldfa/greedy-opt2.g").rule("E")
+                .input("cya", "E{A{'c', 'y'}, 'a'}")
+                .input("cyaebda", "E{A{'c', 'y', D#1{C{'a', 'e'}, 'b'}, ['d']}, 'a'}")
+                .check();
+        Builder.tree("greedy/a.g").rule("E")
+                .input("cya", "E{A{'c', 'y'}, 'a'}")
+                .input("cyaebda", "E{A{'c', 'y', D#1{C{'a', 'e'}, 'b'}, ['d']}, 'a'}")
+                .check();
+        Builder.tree("greedy/b.g").rule("E")
+                .input("caba", "E{A{'c', B{'a', 'b'}}, 'a'}")
+                .input("caa", "E{A{'c'}, 'a'}")
+                .check();
     }
 
     @Test

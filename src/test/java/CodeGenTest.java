@@ -116,10 +116,132 @@ public class CodeGenTest {
         tree.options.outDir = dir.getAbsolutePath();
         ParserGen.genLl(tree, Lang.CPP);
         var parser = read(dir, "Parser.cpp");
+        Assert.assertTrue("expected LL(k) loop lookahead", parser.contains("ts.peek("));
+        Assert.assertFalse("LL(k) loops must not use runtime rollback", parser.contains("greedyMarks"));
+        Assert.assertFalse("LL(k) loops must not use ts.mark()", parser.contains("ts.mark()"));
+        compileCpp(dir);
+
+        var fallbackDir = dir("ll-cpp-greedy-fallback");
+        var fallbackTree = tree("src/test/resources/lldfa/greedy-loop.g");
+        fallbackTree.options.outDir = fallbackDir.getAbsolutePath();
+        fallbackTree.options.maxLookahead = 1;
+        ParserGen.genLl(fallbackTree, Lang.CPP);
+        var fallback = read(fallbackDir, "Parser.cpp");
+        Assert.assertTrue(fallback.contains("ts.mark()"));
+        Assert.assertTrue(fallback.contains("ts.reset("));
+        Assert.assertTrue(fallback.contains("greedyMarks"));
+        compileCpp(fallbackDir);
+    }
+
+    @Test
+    public void llJavaLlKDecisionsAndLoops() throws Exception {
+        var dir = dir("ll-java-llk");
+        var grammar = new File(dir, "llk.g");
+        Files.writeString(grammar.toPath(),
+                "token{ a: \"a\"; b: \"b\"; c: \"c\"; x: \"x\"; }\n" +
+                "E: a b | a c;\n" +
+                "F: a* a b | a x;\n" +
+                "G: a* a a b | a x;\n");
+        var tree = Tree.makeTree(grammar);
+        tree.options.outDir = dir.getAbsolutePath();
+        ParserGen.genLl(tree, Lang.JAVA);
+        var parser = read(dir, "Parser.java");
+        Assert.assertTrue("expected LL(2) decision", parser.contains("ts.peek(1)"));
+        Assert.assertTrue("expected LL(3) loop condition", parser.contains("ts.peek(2)"));
+        Assert.assertFalse("LL(k) loops must not use runtime rollback", parser.contains("greedyMarks"));
+        Assert.assertFalse("LL(k) loops must not use ts.mark()", parser.contains("ts.mark()"));
+        Files.writeString(new File(dir, "LlkCheck.java").toPath(),
+                "public class LlkCheck {\n" +
+                "  static String parse(String rule, String in) throws Exception {\n" +
+                "    Parser p = new Parser(new Lexer(new java.io.StringReader(in)));\n" +
+                "    Object r = Parser.class.getDeclaredMethod(rule).invoke(p);\n" +
+                "    if (p.ts.la.type != Tokens.EOF) throw new AssertionError(\"trailing tokens \" + rule + \" \" + in);\n" +
+                "    return r.toString();\n" +
+                "  }\n" +
+                "  static void eq(String expected, String actual) {\n" +
+                "    if (!expected.equals(actual)) throw new AssertionError(\"expected \" + expected + \" got \" + actual);\n" +
+                "  }\n" +
+                "  public static void main(String[] args) throws Exception {\n" +
+                "    eq(\"E#1{'a', 'b'}\", parse(\"E\", \"ab\"));\n" +
+                "    eq(\"E#2{'a', 'c'}\", parse(\"E\", \"ac\"));\n" +
+                "    eq(\"F#1{['a'], 'a', 'b'}\", parse(\"F\", \"aab\"));\n" +
+                "    eq(\"F#1{'a', 'b'}\", parse(\"F\", \"ab\"));\n" +
+                "    eq(\"F#2{'a', 'x'}\", parse(\"F\", \"ax\"));\n" +
+                "    eq(\"G#1{['a'], 'a', 'a', 'b'}\", parse(\"G\", \"aaab\"));\n" +
+                "    eq(\"G#1{'a', 'a', 'b'}\", parse(\"G\", \"aab\"));\n" +
+                "    eq(\"G#2{'a', 'x'}\", parse(\"G\", \"ax\"));\n" +
+                "  }\n" +
+                "}\n");
+        compileJava(dir);
+        runJava(dir, "LlkCheck");
+    }
+
+    @Test
+    public void llJavaLlKFallbackRuntime() throws Exception {
+        var dir = dir("ll-java-llk-fallback");
+        var grammar = new File(dir, "fallback.g");
+        Files.writeString(grammar.toPath(),
+                "token{ a: \"a\"; b: \"b\"; }\n" +
+                "E: a* B;\n" +
+                "B: a+ b;\n");
+        var tree = Tree.makeTree(grammar);
+        tree.options.outDir = dir.getAbsolutePath();
+        ParserGen.genLl(tree, Lang.JAVA);
+        var parser = read(dir, "Parser.java");
+        Assert.assertTrue("unbounded greedy tail must keep runtime rollback", parser.contains("greedyMarks"));
         Assert.assertTrue(parser.contains("ts.mark()"));
         Assert.assertTrue(parser.contains("ts.reset("));
-        Assert.assertTrue(parser.contains("greedyMarks"));
-        compileCpp(dir);
+        Files.writeString(new File(dir, "FallbackCheck.java").toPath(),
+                "public class FallbackCheck {\n" +
+                "  public static void main(String[] args) throws Exception {\n" +
+                "    Parser p = new Parser(new Lexer(new java.io.StringReader(\"aaab\")));\n" +
+                "    String s = p.E().toString();\n" +
+                "    if (p.ts.la.type != Tokens.EOF) throw new AssertionError(\"trailing tokens\");\n" +
+                "    if (!s.equals(\"E{['a', 'a'], B{['a'], 'b'}}\")) throw new AssertionError(s);\n" +
+                "  }\n" +
+                "}\n");
+        compileJava(dir);
+        runJava(dir, "FallbackCheck");
+    }
+
+    @Test
+    public void llCppLlKRuntime() throws Exception {
+        Assume.assumeTrue("g++ not available", hasGpp());
+        var dir = dir("ll-cpp-llk");
+        var grammar = new File(dir, "llk.g");
+        Files.writeString(grammar.toPath(),
+                "token{ a: \"a\"; b: \"b\"; c: \"c\"; x: \"x\"; }\n" +
+                "E: a b | a c;\n" +
+                "F: a* a b | a x;\n" +
+                "G: a* a a b | a x;\n");
+        var tree = Tree.makeTree(grammar);
+        tree.options.outDir = dir.getAbsolutePath();
+        ParserGen.genLl(tree, Lang.CPP);
+        var parser = read(dir, "Parser.cpp");
+        Assert.assertTrue(parser.contains("ts.peek("));
+        Assert.assertFalse(parser.contains("greedyMarks"));
+        runCpp(dir, "main",
+                "#include \"Parser.h\"\n" +
+                "#include \"Lexer.h\"\n" +
+                "#include <sstream>\n" +
+                "#include <stdexcept>\n" +
+                "#include <string>\n" +
+                "static void eq(const std::string& expected, const std::string& actual) {\n" +
+                "  if (expected != actual) throw std::runtime_error(\"expected \" + expected + \" got \" + actual);\n" +
+                "}\n" +
+                "int main() {\n" +
+                "  { std::istringstream is(\"ac\"); Lexer lexer(is); Parser parser(lexer);\n" +
+                "    eq(\"E#2{'a', 'c'}\", parser.E()->toString()); }\n" +
+                "  { std::istringstream is(\"aab\"); Lexer lexer(is); Parser parser(lexer);\n" +
+                "    eq(\"F#1{['a'], 'a', 'b'}\", parser.F()->toString()); }\n" +
+                "  { std::istringstream is(\"ax\"); Lexer lexer(is); Parser parser(lexer);\n" +
+                "    eq(\"F#2{'a', 'x'}\", parser.F()->toString()); }\n" +
+                "  { std::istringstream is(\"aaab\"); Lexer lexer(is); Parser parser(lexer);\n" +
+                "    eq(\"G#1{['a'], 'a', 'a', 'b'}\", parser.G()->toString()); }\n" +
+                "  { std::istringstream is(\"aab\"); Lexer lexer(is); Parser parser(lexer);\n" +
+                "    eq(\"G#1{'a', 'a', 'b'}\", parser.G()->toString()); }\n" +
+                "  return 0;\n" +
+                "}\n");
     }
 
     @Test
@@ -218,6 +340,77 @@ public class CodeGenTest {
             Assert.assertTrue(example + " ast output", new File(dir, "Ast.h").exists());
             compileCpp(dir);
         }
+    }
+
+    @Test
+    public void llJavaNormalizedGreedyAst() throws Exception {
+        var dir = dir("ll-java-greedy-ast");
+        var tree = tree("src/test/resources/greedy/a.g");
+        tree.options.outDir = dir.getAbsolutePath();
+        ParserGen.genLl(tree, Lang.JAVA);
+        var ast = read(dir, "Ast.java");
+        Assert.assertFalse("helper rules must not leak into AST", ast.contains("class A_arg"));
+        var parser = read(dir, "Parser.java");
+        Assert.assertTrue("expected normalized helper rule", parser.contains("A_arg"));
+        Files.writeString(new File(dir, "GreedyCheck.java").toPath(),
+                "public class GreedyCheck {\n" +
+                "  static void eq(Object expected, Object actual) {\n" +
+                "    if (!String.valueOf(expected).equals(String.valueOf(actual)))\n" +
+                "      throw new AssertionError(\"expected \" + expected + \" got \" + actual);\n" +
+                "  }\n" +
+                "  public static void main(String[] args) throws Exception {\n" +
+                "    Parser p = new Parser(new Lexer(new java.io.StringReader(\"cyaebda\")));\n" +
+                "    Ast.E e = p.E();\n" +
+                "    eq(\"E{A{'c', 'y', D#1{C{'a', 'e'}, 'b'}, ['d']}, 'a'}\", e);\n" +
+                "    if (e.parent != null) throw new AssertionError(\"root parent\");\n" +
+                "    if (e.A.parent != e) throw new AssertionError(\"A parent\");\n" +
+                "    if (e.A.D.parent != e.A) throw new AssertionError(\"D parent\");\n" +
+                "    if (e.A.D.alt1.parent != e.A.D || e.A.D.alt1.holder != e.A.D) throw new AssertionError(\"D alt\");\n" +
+                "    if (e.A.D.alt1.C.parent != e.A.D.alt1) throw new AssertionError(\"C parent\");\n" +
+                "    eq(\"c\", e.A.c.value);\n" +
+                "    eq(\"y\", e.A.y.value);\n" +
+                "    eq(\"a\", e.A.D.alt1.C.a.value);\n" +
+                "    eq(\"e\", e.A.D.alt1.C.e.value);\n" +
+                "    eq(\"b\", e.A.D.alt1.b.value);\n" +
+                "    eq(\"d\", e.A.d.get(0).value);\n" +
+                "    eq(\"a\", e.a.value);\n" +
+                "  }\n" +
+                "}\n");
+        compileJava(dir);
+        runJava(dir, "GreedyCheck");
+    }
+
+    @Test
+    public void llCppNormalizedGreedyAst() throws Exception {
+        Assume.assumeTrue("g++ not available", hasGpp());
+        var dir = dir("ll-cpp-greedy-ast");
+        var tree = tree("src/test/resources/lldfa/greedy-opt2.g");
+        tree.options.outDir = dir.getAbsolutePath();
+        ParserGen.genLl(tree, Lang.CPP);
+        Assert.assertFalse("helper rules must not leak into AST", read(dir, "Ast.h").contains("A_arg"));
+        runCpp(dir, "main",
+                "#include \"Parser.h\"\n" +
+                "#include \"Lexer.h\"\n" +
+                "#include <sstream>\n" +
+                "#include <stdexcept>\n" +
+                "#include <string>\n" +
+                "static void eq(const std::string& expected, const std::string& actual) {\n" +
+                "  if (expected != actual) throw std::runtime_error(\"expected \" + expected + \" got \" + actual);\n" +
+                "}\n" +
+                "int main() {\n" +
+                "  std::istringstream is(\"cyaebda\");\n" +
+                "  Lexer lexer(is);\n" +
+                "  Parser parser(lexer);\n" +
+                "  Ast::E* e = parser.E();\n" +
+                "  eq(\"E{A{'c', 'y', D#1{C{'a', 'e'}, 'b'}, ['d']}, 'a'}\", e->toString());\n" +
+                "  if (e->parent != nullptr) throw std::runtime_error(\"root parent\");\n" +
+                "  if (e->A_->parent != e) throw std::runtime_error(\"A parent\");\n" +
+                "  if (e->A_->D_->parent != e->A_) throw std::runtime_error(\"D parent\");\n" +
+                "  if (e->A_->D_->alt1->parent != e->A_->D_ || e->A_->D_->alt1->holder != e->A_->D_)\n" +
+                "    throw std::runtime_error(\"D alt\");\n" +
+                "  if (e->A_->D_->alt1->C_->parent != e->A_->D_->alt1) throw std::runtime_error(\"C parent\");\n" +
+                "  return 0;\n" +
+                "}\n");
     }
 
     @Test

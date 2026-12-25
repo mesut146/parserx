@@ -7,6 +7,7 @@ import mesut.parserx.nodes.*;
 
 import mesut.parserx.gen.transform.GreedyNormalizer;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
@@ -21,10 +22,16 @@ public abstract class RecursiveDescentWriterBase extends BaseVisitor<Void, Void>
     int greedyCounter = 0;
     Node prev;
     RuleDecl curRule;
+    LlKLookahead llk;
 
     protected RecursiveDescentWriterBase(CodeWriter w, Tree tree) {
+        this(w, tree, null);
+    }
+
+    protected RecursiveDescentWriterBase(CodeWriter w, Tree tree, LlKLookahead llk) {
         this.w = w;
         this.tree = tree;
+        this.llk = llk;
     }
 
     //alternative that consumes nothing
@@ -47,6 +54,10 @@ public abstract class RecursiveDescentWriterBase extends BaseVisitor<Void, Void>
     protected abstract String tokenCall(Name name);
 
     protected abstract String ruleCall(Name name);
+
+    protected abstract String tokenIdExpr(Name token);
+
+    protected abstract String lookaheadTypeExpr(int offset);
 
     protected abstract String typeName(AstType type);
 
@@ -154,9 +165,13 @@ public abstract class RecursiveDescentWriterBase extends BaseVisitor<Void, Void>
             recConsumer(name);
             return;
         }
-        var lhs = member(name.astInfo.outerVar, name.astInfo.varName);
         var rhs = name.isToken ? tokenCall(name) : ruleCall(name);
-        writeValue(lhs, rhs, name.isToken, astTypeFor(name), name.astInfo.isInLoop, name.astInfo.outerVar);
+        if (name.astInfo.isLocal) {
+            w.append("%s %s = %s;", typeRef(astTypeFor(name)), name.astInfo.varName, rhs);
+        } else {
+            var lhs = member(name.astInfo.outerVar, name.astInfo.varName);
+            writeValue(lhs, rhs, name.isToken, astTypeFor(name), name.astInfo.isInLoop, name.astInfo.outerVar);
+        }
         if (name.action != null) {
             w.append(trimAction(name.action));
         }
@@ -272,7 +287,9 @@ public abstract class RecursiveDescentWriterBase extends BaseVisitor<Void, Void>
         for (int i = start; i < seq.size(); i++) {
             var ch = seq.get(i);
             if (i < seq.size() - 1 && isGreedyLoop(ch, seq.get(i + 1))) {
-                writeGreedyLoop(seq, i, outer);
+                if (!tryWriteLlKLoop(seq, i, outer)) {
+                    writeGreedyLoop(seq, i, outer);
+                }
                 index++;
                 prev = ch;
                 return;
@@ -286,6 +303,47 @@ public abstract class RecursiveDescentWriterBase extends BaseVisitor<Void, Void>
     boolean isGreedyLoop(Node loop, Node next) {
         if (!(loop.isStar() || loop.isPlus())) return false;
         return GreedyNormalizer.hasGreedyTail(loop.copy(), FirstSet.firstSet(next, tree), tree) != null;
+    }
+
+    //condition matching any token sequence in the set using token-stream lookahead
+    public String matchSequences(Set<LlKLookahead.Seq> seqs) {
+        var sb = new StringBuilder();
+        boolean first = true;
+        for (var seq : seqs) {
+            if (!first) sb.append(" || ");
+            first = false;
+            sb.append("(");
+            for (int i = 0; i < seq.length(); i++) {
+                if (i > 0) sb.append(" && ");
+                sb.append(lookaheadTypeExpr(i)).append(" == ").append(tokenIdExpr(seq.token(i)));
+            }
+            sb.append(")");
+        }
+        return sb.toString();
+    }
+
+    //use bounded LL(k) lookahead for a direct greedy loop when continuation and
+    //exit lookahead sets are disjoint. returns false to keep runtime rollback.
+    boolean tryWriteLlKLoop(Sequence seq, int loopIndex, String outer) {
+        if (llk == null || !llk.usable() || curRule == null) return false;
+        var regex = seq.get(loopIndex).asRegex();
+        var body = regex.node;
+        var rest = new ArrayList<Node>(seq.list.subList(loopIndex + 1, seq.size()));
+        var choice = llk.loopChoice(curRule.ref, body, rest);
+        if (choice == null) return false;
+        var cond = matchSequences(choice.cont);
+        if (regex.isPlus()) {
+            writeLoopBody(body);
+            w.append("while (%s) {", cond);
+            writeLoopBody(body);
+            w.append("}");
+        } else {
+            w.append("while (%s) {", cond);
+            writeLoopBody(body);
+            w.append("}");
+        }
+        writeSeqNodes(seq, loopIndex + 1, outer);
+        return true;
     }
 
     static class FieldSnap {

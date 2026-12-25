@@ -22,6 +22,8 @@ public class LlCodeGenJava {
     HashMap<Name, Integer> indexMap = new HashMap<>();
     IdMap idMap;
     LlTable table;
+    LlKLookahead llk;
+    HashMap<Name, LlKLookahead.RuleChoice> llkChoices = new HashMap<>();
 
     public LlCodeGenJava(Tree tree) {
         this.tree = tree;
@@ -32,12 +34,19 @@ public class LlCodeGenJava {
         new RecursionHandler(tree).handleAll();
         LlItemSet.forceClosure = false;
         builder = new LLDfaBuilder(tree);
+        builder.prepare();
+        if (options.maxLookahead > 1) {
+            llk = new LlKLookahead(tree, options.maxLookahead);
+            if (llk.usable()) builder.llk = llk;
+            else llk = null;
+        }
         builder.factor();
         ParserUtils.genTokenType(tree);
         ParserGen.writeTS(options);
         idMap = LexerGenerator.gen(tree, Lang.JAVA).idMap;
         table = LlTable.build(tree, builder, idMap);
         indexMap = ParserGen.indexRules(builder);
+        computeLlkChoices();
 
         header();
         writeUnpack();
@@ -50,11 +59,28 @@ public class LlCodeGenJava {
             w.append("%s res = new %s();", decl.retType, decl.retType);
 
             var rhs = decl.rhs.asOr();
-            w.append("switch(decide(%s)){", indexMap.get(rule));
+            var choice = llkChoices.get(rule);
+            if (choice != null) {
+                var condWriter = new RecursiveDescentWriter(w, tree, llk);
+                condWriter.curRule = decl;
+                w.append("int llkAlt = 0;");
+                boolean lastFallback = LlKLookahead.hasEofPadding(choice.alternatives.get(choice.alternatives.size() - 1));
+                for (int i = 0; i < choice.alternatives.size(); i++) {
+                    if (i == choice.alternatives.size() - 1 && lastFallback) {
+                        w.append("%sllkAlt = %d;", i == 0 ? "" : "else ", i + 1);
+                    } else {
+                        w.append("%sif (%s) llkAlt = %d;", i == 0 ? "" : "else ",
+                                condWriter.matchSequences(choice.alternatives.get(i)), i + 1);
+                    }
+                }
+                w.append("switch(llkAlt){");
+            } else {
+                w.append("switch(decide(%s)){", indexMap.get(rule));
+            }
             for (int i = 1; i <= rhs.size(); i++) {
                 var ch = rhs.get(i - 1);
                 w.append("case %d:{", i);
-                var n = new RecursiveDescentWriter(w, tree);
+                var n = new RecursiveDescentWriter(w, tree, llk);
                 n.curRule = decl;
                 n.writeAlt(ch);
                 w.append("break;");
@@ -64,11 +90,22 @@ public class LlCodeGenJava {
             w.append("return res;");
             w.append("}");
         }
-        ParserGen.writeNonDfaRules(tree, builder, w);
+        ParserGen.writeNonDfaRules(tree, builder, w, llk);
 
         w.append("}");
         var file = new File(options.outDir, options.parserClass + ".java");
         Utils.write(w.get(), file);
+    }
+
+    void computeLlkChoices() {
+        llkChoices.clear();
+        if (llk == null) return;
+        for (var rule : builder.rules.keySet()) {
+            var decl = tree.getRule(rule);
+            if (decl == null || decl.recInfo != null || !decl.parameterList.isEmpty()) continue;
+            var choice = llk.ruleChoice(decl);
+            if (choice != null) llkChoices.put(decl.ref, choice);
+        }
     }
 
     void header() {
